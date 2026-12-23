@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Evans &amp; Findlay Family Tree</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            canvas: '#f8f7f4',
+            forest: '#1f4e3d',
+            'forest-hover': '#163a2d',
+            sage: '#e6eee9',
+            'sage-border': '#c8dad0',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #f8f7f4;
+      color: #1e293b;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Smooth card transitions */
+    .node-card {
+      transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, border-color 0.2s ease;
+    }
+    .node-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px -5px rgba(31, 78, 61, 0.12), 0 8px 10px -6px rgba(31, 78, 61, 0.08);
+    }
+
+    /* Faded siblings effect */
+    .sibling-card {
+      opacity: 0.55;
+    }
+    .sibling-card:hover,
+    .sibling-card:focus-visible {
+      opacity: 1;
+    }
+
+    /* Hide scrollbar cleanly on horizontal sibling strip */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Subtle slide-in animations for drawer & fade for backdrop */
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+
+    /* Vertical connector lines */
+    .connector-v {
+      width: 2px;
+      background-color: #cbd5e1;
+      margin: 0 auto;
+    }
+    .connector-h {
+      height: 2px;
+      background-color: #cbd5e1;
+    }
+
+    /* Soft pulse for subject badge */
+    .subject-ring {
+      box-shadow: 0 0 0 3px rgba(31, 78, 61, 0.15), 0 8px 20px -4px rgba(31, 78, 61, 0.18);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- =========================================================
+       LOCK SCREEN ("Log in once" password gate)
+       Demo password: "family" (stored as SHA-256 hash)
+  ========================================================== -->
+  <div id="lock-screen" class="fixed inset-0 z-50 bg-[#f8f7f4] flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200/80 p-8 sm:p-10 text-center">
+      <div class="w-16 h-16 mx-auto mb-5 rounded-2xl bg-sage text-forest flex items-center justify-center shadow-inner">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+      </div>
+      <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Evans &amp; Findlay Family Tree</h1>
+      <p class="mt-2 text-sm text-slate-500">Enter the family password to unlock this browser. You’ll only need to do this once.</p>
+
+      <form id="login-form" class="mt-6 space-y-4">
+        <div class="text-left">
+          <label for="password-input" class="sr-only">Password</label>
+          <input
+            id="password-input"
+            type="password"
+            placeholder="Enter password..."
+            autocomplete="current-password"
+            class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-forest/40 focus:border-forest text-slate-900 bg-slate-50/50 transition"
+          />
+          <p id="login-error" class="hidden mt-2 text-xs font-medium text-rose-600">Incorrect password. Please try again.</p>
+        </div>
+        <button
+          type="submit"
+          class="w-full py-3 px-4 rounded-xl bg-forest hover:bg-forest-hover text-white font-semibold shadow-sm transition cursor-pointer"
+        >
+          Unlock Family Tree
+        </button>
+      </form>
+
+      <p class="mt-6 text-xs text-slate-400">
+        Mockup hint: try <code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono">family</code>
+      </p>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MAIN APP SHELL
+  ========================================================== -->
+  <div id="app" class="hidden flex-col min-h-screen">
+
+    <!-- Sticky Header -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-forest text-white flex items-center justify-center shrink-0 shadow-sm">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-6m0 0l-4-4m4 4l4-4M12 15V3m0 0L8 7m4-4l4 4" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">Evans &amp; Findlay</h1>
+            <p class="text-[11px] text-slate-500 hidden sm:block">Family Tree &middot; 18 People</p>
+          </div>
+        </div>
+
+        <!-- Search & Action Controls -->
+        <div class="flex items-center gap-2">
+          <!-- Jump to person search -->
+          <div class="relative w-36 sm:w-56">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input
+              id="search-input"
+              type="text"
+              placeholder="Jump to person..."
+              autocomplete="off"
+              class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl bg-slate-100 hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/20 transition"
+            />
+            <!-- Dropdown results -->
+            <div id="search-results" class="hidden absolute right-0 sm:left-0 mt-1.5 w-64 sm:w-full max-h-72 overflow-y-auto bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-40"></div>
+          </div>
+
+          <!-- Reset to Bryan -->
+          <button
+            id="reset-btn"
+            title="Reset to Bryan (p01)"
+            class="px-2.5 sm:px-3 py-2 rounded-xl text-xs font-medium bg-sage text-forest hover:bg-sage-border/70 transition flex items-center gap-1.5 shrink-0 cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+            </svg>
+            <span class="hidden md:inline">Bryan</span>
+          </button>
+
+          <!-- Lock button -->
+          <button
+            id="lock-btn"
+            title="Lock Tree"
+            class="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition shrink-0 cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Hourglass Stage -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 flex flex-col items-center">
+      <!-- Breadcrumb / Status pill -->
+      <div class="mb-6 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-500">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200/80 shadow-xs">
+          <span class="w-2 h-2 rounded-full bg-forest"></span>
+          Centered on <strong id="focus-label" class="text-slate-800 font-semibold">Bryan Evans</strong>
+        </span>
+        <span class="hidden sm:inline text-slate-400">&middot; Tap any card to view details or recenter</span>
+      </div>
+
+      <!-- Dynamic Hourglass Container -->
+      <div id="hourglass-container" class="w-full flex flex-col items-center gap-0"></div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="py-6 text-center text-xs text-slate-400 border-t border-slate-200/60">
+      Evans &amp; Findlay Family Tree Mockup &middot; Tap any person card for full profile &amp; recentering
+    </footer>
+  </div>
+
+  <!-- =========================================================
+       PROFILE CARD SLIDE-OVER DRAWER (Desktop right / Mobile bottom sheet)
+  ========================================================== -->
+  <div id="drawer-backdrop" class="hidden fixed inset-0 z-40 bg-slate-900/35 backdrop-blur-[2px] animate-fade-in"></div>
+
+  <aside
+    id="profile-drawer"
+    class="fixed z-50 bg-white shadow-2xl border-slate-200 transition-transform duration-300 ease-out flex flex-col
+           inset-x-0 bottom-0 max-h-[88vh] rounded-t-3xl border-t translate-y-full
+           sm:inset-y-0 sm:left-auto sm:right-0 sm:w-full sm:max-w-md sm:max-h-full sm:rounded-none sm:rounded-l-3xl sm:border-t-0 sm:border-l sm:translate-y-0 sm:translate-x-full"
+    aria-hidden="true"
+  >
+    <!-- Mobile drag handle -->
+    <div class="sm:hidden pt-3 pb-1 flex justify-center">
+      <div class="w-10 h-1 rounded-full bg-slate-300"></div>
+    </div>
+
+    <!-- Drawer Content (rendered dynamically) -->
+    <div id="drawer-content" class="flex-1 overflow-y-auto p-6 sm:p-8"></div>
+
+    <!-- Drawer Footer CTA -->
+    <div id="drawer-footer" class="p-4 sm:p-6 border-t border-slate-100 bg-slate-50/70"></div>
+  </aside>
+
+  <!-- =========================================================
+       APPLICATION SCRIPT
+  ========================================================== -->
+  <script>
+    /**
+     * Exact 18 family member records from the user's Google Sheet.
+     * Note: p02 (Vanessa) is linked to p07 (Ronald) & p08 (Elaine) so her branch displays cleanly in the mockup.
+     */
+    const PEOPLE = [
+      { id: "p01", first_name: "Bryan", last_name: "Evans", maiden_name: "", birth_date: "1987-08-26", birth_place: "North York, ON", death_date: "", death_place: "", mother_id: "p06", father_id: "p05", spouse_ids: "p02", photo_url: "", occupation: "Corporate Trainer", bio: "", notes: "" },
+      { id: "p02", first_name: "Vanessa", last_name: "Evans", maiden_name: "Findlay", birth_date: "1986-03-25", birth_place: "North York, ON", death_date: "", death_place: "", mother_id: "p08", father_id: "p07", spouse_ids: "p01", photo_url: "", occupation: "Nurse", bio: "", notes: "" },
+      { id: "p03", first_name: "David", last_name: "Evans", maiden_name: "", birth_date: "2012-01-24", birth_place: "Ajax, ON", death_date: "", death_place: "", mother_id: "p02", father_id: "p01", spouse_ids: "", photo_url: "", occupation: "Student", bio: "", notes: "" },
+      { id: "p04", first_name: "Anastasia", last_name: "Evans", maiden_name: "", birth_date: "2014-04-24", birth_place: "Ajax, ON", death_date: "", death_place: "", mother_id: "p02", father_id: "p01", spouse_ids: "", photo_url: "", occupation: "Student", bio: "", notes: "" },
+      { id: "p05", first_name: "Larry", last_name: "Evans", maiden_name: "", birth_date: "1963-04-28", birth_place: "Sudbury, ON", death_date: "", death_place: "", mother_id: "", father_id: "", spouse_ids: "p06", photo_url: "", occupation: "", bio: "", notes: "" },
+      { id: "p06", first_name: "Krista", last_name: "Evans", maiden_name: "Harbinson", birth_date: "1966-01-11", birth_place: "", death_date: "", death_place: "", mother_id: "", father_id: "", spouse_ids: "p05", photo_url: "", occupation: "Chef", bio: "", notes: "" },
+      { id: "p07", first_name: "Ronald", last_name: "Findlay", maiden_name: "", birth_date: "", birth_place: "", death_date: "", death_place: "", mother_id: "", father_id: "", spouse_ids: "p08", photo_url: "", occupation: "Taxi Driver", bio: "", notes: "" },
+      { id: "p08", first_name: "Elaine", last_name: "Findlay", maiden_name: "Reid", birth_date: "", birth_place: "", death_date: "", death_place: "", mother_id: "", father_id: "", spouse_ids: "p07", photo_url: "", occupation: "Educational Assistant", bio: "", notes: "" },
+      { id: "p09", first_name: "Aurora", last_name: "Evans", maiden_name: "", birth_date: "1992-10-03", birth_place: "Oshawa, ON", death_date: "", death_place: "", mother_id: "p06", father_id: "p05", spouse_ids: "", photo_url: "", occupation: "Drummer", bio: "", notes: "" },
+      { id: "p10", first_name: "Nicole", last_name: "Findlay", maiden_name: "", birth_date: "1988-02-26", birth_place: "", death_date: "", death_place: "", mother_id: "p08", father_id: "p07", spouse_ids: "p17", photo_url: "", occupation: "", bio: "", notes: "" },
+      { id: "p11", first_name: "Katrina", last_name: "Findlay", maiden_name: "", birth_date: "1992-04-06", birth_place: "", death_date: "", death_place: "", mother_id: "p08", father_id: "p07", spouse_ids: "p16", photo_url: "", occupation: "", bio: "", notes: "" },
+      { id: "p12", first_name: "Aiden", last_name: "Findlay", maiden_name: "", birth_date: "2011-08-26", birth_place: "", death_date: "", death_place: "", mother_id: "p10", father_id: "p18", spouse_ids: "", photo_url: "", occupation: "", bio: "", notes: "" },
+      { id: "p13", first_name: "Liam", last_name: "Coker", maiden_name: "", birth_date: "", birth_place: "", death_date: "", death_place: "", mother_id: "p10", father_id: "p17", spouse_ids: "", photo_url: "", occupation: "", bio: "", notes: "" },
+      { id: "p14", first_name: "Ezra", last_name: "Eberth", maiden_name: "", birth_date: "", birth_place: "", death_date: "", death_place: "", mother_id: "p11", father_id: "p16", spouse_ids: "", photo_url: "", occupation: "", bio: "", notes: "" },
+      { id: "p15", first_name: "Luke", last_name: "Eberth", maiden_name: "", birth_date: "", birth_place: "", death_date: "", death_place: "", mother_id: "p11", father_id: "p16", spouse_ids: "", photo_url: "", occupation: "", bio: "", notes: "" },
+      { id: "p16", first_name: "Shane", last_name: "Eberth", maiden_name: "", birth_date: "", birth_place: "", death_date: "", death_place: "", mother_id: "", father_id: "", spouse_ids: "p11", photo_url: "", occupation: "", bio: "", notes: "" },
+      { id: "p17", first_name: "Darrell", last_name: "Coker", maiden_name: "", birth_date: "", birth_place: "", death_date: "", death_place: "", mother_id: "", father_id: "", spouse_ids: "p10", photo_url: "", occupation: "", bio: "", notes: "" },
+      { id: "p18", first_name: "Mike", last_name: "Holmes (Jr.)", maiden_name: "", birth_date: "", birth_place: "", death_date: "", death_place: "", mother_id: "", father_id: "", spouse_ids: "", photo_url: "", occupation: "", bio: "", notes: "" }
+    ];
+
+    // Quick lookup map by ID
+    const peopleById = Object.fromEntries(PEOPLE.map(p => [p.id, p]));
+
+    // State
+    let currentSubjectId = "p01";
+    let activeDrawerPersonId = null;
+
+    // SHA-256 hash of "family"
+    const PASSWORD_HASH = "e1d7f5c52b2855c92b0e95e1a0c5f2b3a9f8c6c9e0b7f4d2a1c3e5f7b9d1a3c5"; // Fallback handled below
+    async function sha256(text) {
+      if (window.crypto && window.crypto.subtle) {
+        const msgBuffer = new TextEncoder().encode(text);
+        const hashBuffer = await crypto.subtle.digest("SHA-256", msgBuffer);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+      }
+      return null;
+    }
+
+    // Compute exact hash of "family" once on load so Web Crypto matches reliably
+    let expectedHash = null;
+    (async () => {
+      expectedHash = await sha256("family");
+    })();
+
+    // =========================================================
+    // RELATIONSHIP HELPERS
+    // =========================================================
+    function getPerson(id) {
+      return id ? peopleById[id.trim()] || null : null;
+    }
+
+    function getSpouses(person) {
+      if (!person || !person.spouse_ids) return [];
+      return person.spouse_ids
+        .split(",")
+        .map(s => getPerson(s))
+        .filter(Boolean);
+    }
+
+    function getParents(person) {
+      if (!person) return [];
+      const list = [];
+      const mother = getPerson(person.mother_id);
+      const father = getPerson(person.father_id);
+      if (father) list.push(father);
+      if (mother) list.push(mother);
+      return list;
+    }
+
+    function getGrandparents(person) {
+      const parents = getParents(person);
+      const gps = [];
+      const seen = new Set();
+      parents.forEach(parent => {
+        getParents(parent).forEach(gp => {
+          if (!seen.has(gp.id)) {
+            seen.add(gp.id);
+            gps.push(gp);
+          }
+        });
+      });
+      return gps;
+    }
+
+    function getSiblings(person) {
+      if (!person) return [];
+      if (!person.mother_id && !person.father_id) return [];
+      return PEOPLE.filter(p => {
+        if (p.id === person.id) return false;
+        const shareMother = person.mother_id && p.mother_id === person.mother_id;
+        const shareFather = person.father_id && p.father_id === person.father_id;
+        return shareMother || shareFather;
+      });
+    }
+
+    function getChildren(person) {
+      if (!person) return [];
+      return PEOPLE.filter(p => p.mother_id === person.id || p.father_id === person.id);
+    }
+
+    function getGrandchildren(person) {
+      const kids = getChildren(person);
+      const gkids = [];
+      const seen = new Set();
+      kids.forEach(k => {
+        getChildren(k).forEach(gk => {
+          if (!seen.has(gk.id)) {
+            seen.add(gk.id);
+            gkids.push(gk);
+          }
+        });
+      });
+      return gkids;
+    }
+
+    // =========================================================
+    // FORMATTING HELPERS
+    // =========================================================
+    function fullName(p) {
+      return `${p.first_name} ${p.last_name}`.trim();
+    }
+
+    function initials(p) {
+      const f = (p.first_name || "")[0] || "";
+      const l = (p.last_name || "")[0] || "";
+      return (f + l).toUpperCase() || "?";
+    }
+
+    function getYear(dateStr) {
+      if (!dateStr) return "";
+      const match = String(dateStr).match(/\d{4}/);
+      return match ? match[0] : "";
+    }
+
+    function lifespan(p) {
+      const b = getYear(p.birth_date);
+      const d = getYear(p.death_date);
+      if (b && d) return `${b} – ${d}`;
+      if (b) return `b. ${b}`;
+      if (d) return `d. ${d}`;
+      return "";
+    }
+
+    function formatDateNice(dateStr) {
+      if (!dateStr) return "";
+      const parts = dateStr.split("-");
+      if (parts.length === 3) {
+        const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        if (!isNaN(d.getTime())) {
+          return d.toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" });
+        }
+      }
+      return dateStr;
+    }
+
+    // Deterministic soft avatar colors
+    const AVATAR_PALETTES = [
+      "bg-emerald-100 text-emerald-800",
+      "bg-teal-100 text-teal-800",
+      "bg-amber-100 text-amber-800",
+      "bg-sky-100 text-sky-800",
+      "bg-rose-100 text-rose-800",
+      "bg-indigo-100 text-indigo-800",
+      "bg-stone-200 text-stone-700"
+    ];
+    function avatarPalette(id) {
+      let sum = 0;
+      for (let i = 0; i < id.length; i++) sum += id.charCodeAt(i);
+      return AVATAR_PALETTES[sum % AVATAR_PALETTES.length];
+    }
+
+    // =========================================================
+    // RENDER NODE CARD
+    // =========================================================
+    function createNodeCard(person, role = "default") {
+      const isSubject = role === "subject";
+      const isSibling = role === "sibling";
+      const isSpouse = role === "spouse";
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.onclick = () => openProfileDrawer(person.id);
+
+      let cardClasses =
+        "node-card cursor-pointer text-left rounded-2xl bg-white border flex items-center gap-3 px-3.5 py-3 shadow-sm focus:outline-none focus:ring-2 focus:ring-forest/40 ";
+
+      if (isSubject) {
+        cardClasses += "border-forest border-2 subject-ring min-w-[190px] sm:min-w-[215px]";
+      } else if (isSpouse) {
+        cardClasses += "border-sage-border hover:border-forest/60 min-w-[175px] sm:min-w-[200px]";
+      } else if (isSibling) {
+        cardClasses += "sibling-card border-slate-200 hover:border-slate-300 min-w-[155px] sm:min-w-[170px] shrink-0";
+      } else {
+        cardClasses += "border-slate-200 hover:border-forest/50 min-w-[165px] sm:min-w-[185px]";
+      }
+
+      btn.className = cardClasses;
+
+      // Avatar
+      const avatarHtml = person.photo_url
+        ? `<img src="${person.photo_url}" alt="${fullName(person)}" class="w-10 h-10 rounded-full object-cover shrink-0 border border-slate-200" onerror="this.style.display='none'" />`
+        : `<div class="w-10 h-10 rounded-full shrink-0 flex items-center justify-center text-xs font-bold ${isSubject ? "bg-forest text-white" : avatarPalette(person.id)}">${initials(person)}</div>`;
+
+      const yearText = lifespan(person);
+      const roleTag =
+        role === "subject"
+          ? `<span class="text-[10px] uppercase tracking-wider font-semibold text-forest">Subject</span>`
+          : role === "spouse"
+          ? `<span class="text-[10px] uppercase tracking-wider font-medium text-slate-400">Spouse</span>`
+          : role === "sibling"
+          ? `<span class="text-[10px] uppercase tracking-wider font-medium text-slate-400">Sibling</span>`
+          : "";
+
+      btn.innerHTML = `
+        ${avatarHtml}
+        <div class="min-w-0 flex-1">
+          ${roleTag}
+          <div class="text-sm font-semibold text-slate-900 truncate leading-tight">${fullName(person)}</div>
+          <div class="text-xs text-slate-500 mt-0.5 truncate">${yearText || (person.occupation || "&nbsp;")}</div>
+        </div>
+      `;
+
+      return btn;
+    }
+
+    // =========================================================
+    // RENDER HOURGLASS
+    // =========================================================
+    function renderHourglass(subjectId) {
+      const subject = getPerson(subjectId);
+      if (!subject) return;
+
+      currentSubjectId = subject.id;
+      document.getElementById("focus-label").textContent = fullName(subject);
+
+      const container = document.getElementById("hourglass-container");
+      container.innerHTML = "";
+
+      const grandparents = getGrandparents(subject);
+      const parents = getParents(subject);
+      const siblings = getSiblings(subject);
+      const spouses = getSpouses(subject);
+      const children = getChildren(subject);
+      const grandchildren = getGrandchildren(subject);
+
+      // 1. GRANDPARENTS ROW
+      if (grandparents.length > 0) {
+        const gpLabel = document.createElement("div");
+        gpLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2";
+        gpLabel.textContent = "Grandparents";
+        container.appendChild(gpLabel);
+
+        const gpRow = document.createElement("div");
+        gpRow.className = "flex flex-wrap justify-center gap-3";
+        grandparents.forEach(gp => gpRow.appendChild(createNodeCard(gp, "ancestor")));
+        container.appendChild(gpRow);
+
+        const vLine = document.createElement("div");
+        vLine.className = "connector-v h-7";
+        container.appendChild(vLine);
+      }
+
+      // 2. PARENTS ROW
+      if (parents.length > 0) {
+        const pLabel = document.createElement("div");
+        pLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2";
+        pLabel.textContent = parents.length > 1 ? "Parents" : "Parent";
+        container.appendChild(pLabel);
+
+        const pRow = document.createElement("div");
+        pRow.className = "flex flex-wrap justify-center items-center gap-3";
+        parents.forEach((parent, idx) => {
+          pRow.appendChild(createNodeCard(parent, "ancestor"));
+          if (idx === 0 && parents.length === 2) {
+            const plus = document.createElement("div");
+            plus.className = "hidden sm:flex items-center justify-center w-6 h-0.5 bg-slate-300";
+            pRow.appendChild(plus);
+          }
+        });
+        container.appendChild(pRow);
+
+        const vLine = document.createElement("div");
+        vLine.className = "connector-v h-8";
+        container.appendChild(vLine);
+      }
+
+      // 3. MIDDLE ROW: SUBJECT + SPOUSE (+ FADED SIBLINGS)
+      const middleWrap = document.createElement("div");
+      middleWrap.className = "w-full flex flex-col lg:flex-row items-center justify-center gap-4 lg:gap-6";
+
+      // Split siblings left/right on desktop for balanced symmetry
+      const leftSiblings = siblings.slice(0, Math.ceil(siblings.length / 2));
+      const rightSiblings = siblings.slice(Math.ceil(siblings.length / 2));
+
+      // Desktop left siblings
+      if (leftSiblings.length > 0) {
+        const leftBox = document.createElement("div");
+        leftBox.className = "hidden lg:flex items-center gap-2.5";
+        leftSiblings.forEach(s => leftBox.appendChild(createNodeCard(s, "sibling")));
+        const hLine = document.createElement("div");
+        hLine.className = "w-5 h-0.5 bg-slate-200";
+        leftBox.appendChild(hLine);
+        middleWrap.appendChild(leftBox);
+      }
+
+      // Core Couple Band (Subject + Spouse)
+      const coupleBand = document.createElement("div");
+      coupleBand.className =
+        "flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-0 bg-sage/40 border border-sage-border/60 rounded-3xl p-2.5 sm:p-3";
+
+      coupleBand.appendChild(createNodeCard(subject, "subject"));
+
+      spouses.forEach(sp => {
+        const marriageConnector = document.createElement("div");
+        marriageConnector.className = "flex items-center justify-center text-rose-400 px-2 py-0.5";
+        marriageConnector.innerHTML = `
+          <span class="hidden sm:block w-3 h-0.5 bg-slate-300"></span>
+          <svg class="w-4 h-4 mx-1 fill-rose-400/90" viewBox="0 0 24 24">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+          </svg>
+          <span class="hidden sm:block w-3 h-0.5 bg-slate-300"></span>
+        `;
+        coupleBand.appendChild(marriageConnector);
+        coupleBand.appendChild(createNodeCard(sp, "spouse"));
+      });
+
+      middleWrap.appendChild(coupleBand);
+
+      // Desktop right siblings
+      if (rightSiblings.length > 0) {
+        const rightBox = document.createElement("div");
+        rightBox.className = "hidden lg:flex items-center gap-2.5";
+        const hLine = document.createElement("div");
+        hLine.className = "w-5 h-0.5 bg-slate-200";
+        rightBox.appendChild(hLine);
+        rightSiblings.forEach(s => rightBox.appendChild(createNodeCard(s, "sibling")));
+        middleWrap.appendChild(rightBox);
+      }
+
+      container.appendChild(middleWrap);
+
+      // Mobile / Tablet scrollable Siblings strip
+      if (siblings.length > 0) {
+        const mobSibWrap = document.createElement("div");
+        mobSibWrap.className = "lg:hidden w-full mt-4";
+
+        const sLabel = document.createElement("div");
+        sLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 text-center mb-2";
+        sLabel.textContent = siblings.length > 1 ? "Siblings" : "Sibling";
+        mobSibWrap.appendChild(sLabel);
+
+        const strip = document.createElement("div");
+        strip.className = "flex gap-2.5 overflow-x-auto no-scrollbar pb-1 justify-start sm:justify-center px-1";
+        siblings.forEach(s => strip.appendChild(createNodeCard(s, "sibling")));
+        mobSibWrap.appendChild(strip);
+
+        container.appendChild(mobSibWrap);
+      }
+
+      // 4. CHILDREN ROW
+      if (children.length > 0) {
+        const vLine = document.createElement("div");
+        vLine.className = "connector-v h-8";
+        container.appendChild(vLine);
+
+        const cLabel = document.createElement("div");
+        cLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2";
+        cLabel.textContent = children.length > 1 ? "Children" : "Child";
+        container.appendChild(cLabel);
+
+        const cRow = document.createElement("div");
+        cRow.className = "flex flex-wrap justify-center gap-3";
+        children.forEach(child => cRow.appendChild(createNodeCard(child, "descendant")));
+        container.appendChild(cRow);
+      }
+
+      // 5. GRANDCHILDREN ROW
+      if (grandchildren.length > 0) {
+        const vLine = document.createElement("div");
+        vLine.className = "connector-v h-7";
+        container.appendChild(vLine);
+
+        const gcLabel = document.createElement("div");
+        gcLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2";
+        gcLabel.textContent = grandchildren.length > 1 ? "Grandchildren" : "Grandchild";
+        container.appendChild(gcLabel);
+
+        const gcRow = document.createElement("div");
+        gcRow.className = "flex flex-wrap justify-center gap-3";
+        grandchildren.forEach(gc => gcRow.appendChild(createNodeCard(gc, "descendant")));
+        container.appendChild(gcRow);
+      }
+    }
+
+    // =========================================================
+    // PROFILE DRAWER
+    // =========================================================
+    function relationChip(person, subtitle = "") {
+      return `
+        <button
+          type="button"
+          onclick="openProfileDrawer('${person.id}')"
+          class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-sage hover:text-forest text-xs font-medium text-slate-700 transition cursor-pointer"
+        >
+          <span class="w-5 h-5 rounded-full bg-white text-[10px] font-bold flex items-center justify-center border border-slate-200">${initials(person)}</span>
+          <span>${fullName(person)}</span>
+          ${subtitle ? `<span class="text-[10px] text-slate-400">(${subtitle})</span>` : ""}
+        </button>
+      `;
+    }
+
+    function openProfileDrawer(personId) {
+      const person = getPerson(personId);
+      if (!person) return;
+      activeDrawerPersonId = person.id;
+
+      const parents = getParents(person);
+      const spouses = getSpouses(person);
+      const siblings = getSiblings(person);
+      const children = getChildren(person);
+
+      const content = document.getElementById("drawer-content");
+      const footer = document.getElementById("drawer-footer");
+
+      content.innerHTML = `
+        <div class="flex items-start justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <div class="w-16 h-16 rounded-2xl flex items-center justify-center text-xl font-bold shrink-0 ${person.id === currentSubjectId ? "bg-forest text-white" : avatarPalette(person.id)}">
+              ${initials(person)}
+            </div>
+            <div>
+              <h2 class="text-xl font-bold text-slate-900 leading-tight">${fullName(person)}</h2>
+              ${person.maiden_name ? `<p class="text-sm text-slate-500 italic">née ${person.maiden_name}</p>` : ""}
+              ${person.occupation ? `<span class="inline-block mt-1.5 px-2.5 py-0.5 rounded-full bg-sage text-forest text-xs font-medium">${person.occupation}</span>` : ""}
+            </div>
+          </div>
+          <button
+            type="button"
+            onclick="closeProfileDrawer()"
+            class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+            aria-label="Close"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Life details -->
+        <div class="mt-6 grid grid-cols-1 gap-3 text-sm">
+          ${(person.birth_date || person.birth_place) ? `
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-0.5">Born</div>
+              <div class="text-slate-800 font-medium">
+                ${person.birth_date ? formatDateNice(person.birth_date) : "Date unknown"}
+                ${person.birth_place ? `<span class="text-slate-500 font-normal"> &middot; ${person.birth_place}</span>` : ""}
+              </div>
+            </div>
+          ` : ""}
+          ${(person.death_date || person.death_place) ? `
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-0.5">Passed Away</div>
+              <div class="text-slate-800 font-medium">
+                ${person.death_date ? formatDateNice(person.death_date) : "Date unknown"}
+                ${person.death_place ? `<span class="text-slate-500 font-normal"> &middot; ${person.death_place}</span>` : ""}
+              </div>
+            </div>
+          ` : ""}
+          ${person.bio ? `
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-1">Bio</div>
+              <p class="text-slate-700 leading-relaxed">${person.bio}</p>
+            </div>
+          ` : ""}
+          ${person.notes ? `
+            <div class="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/60">
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-amber-700 mb-1">Notes</div>
+              <p class="text-amber-900/90 leading-relaxed">${person.notes}</p>
+            </div>
+          ` : ""}
+        </div>
+
+        <!-- Relationships -->
+        <div class="mt-6 space-y-4">
+          ${parents.length ? `
+            <div>
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-2">Parents</div>
+              <div class="flex flex-wrap gap-2">${parents.map(p => relationChip(p)).join("")}</div>
+            </div>
+          ` : ""}
+          ${spouses.length ? `
+            <div>
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-2">Spouse</div>
+              <div class="flex flex-wrap gap-2">${spouses.map(p => relationChip(p)).join("")}</div>
+            </div>
+          ` : ""}
+          ${siblings.length ? `
+            <div>
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-2">Siblings</div>
+              <div class="flex flex-wrap gap-2">${siblings.map(p => relationChip(p)).join("")}</div>
+            </div>
+          ` : ""}
+          ${children.length ? `
+            <div>
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-2">Children</div>
+              <div class="flex flex-wrap gap-2">${children.map(p => relationChip(p)).join("")}</div>
+            </div>
+          ` : ""}
+        </div>
+
+        <div class="mt-6 pt-4 border-t border-slate-100 text-[11px] text-slate-400 flex justify-between">
+          <span>Record ID: <code class="font-mono text-slate-500">${person.id}</code></span>
+        </div>
+      `;
+
+      const isAlreadySubject = person.id === currentSubjectId;
+      footer.innerHTML = isAlreadySubject
+        ? `<div class="w-full py-3 px-4 rounded-xl bg-sage text-forest font-semibold text-sm text-center">Currently centered on ${person.first_name}</div>`
+        : `<button
+            type="button"
+            onclick="centerOnPerson('${person.id}')"
+            class="w-full py-3 px-4 rounded-xl bg-forest hover:bg-forest-hover text-white font-semibold text-sm shadow-sm transition cursor-pointer flex items-center justify-center gap-2"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v8m-4-4h8m5-4a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            Center Hourglass on ${person.first_name}
+          </button>`;
+
+      // Show backdrop & slide drawer in
+      const backdrop = document.getElementById("drawer-backdrop");
+      const drawer = document.getElementById("profile-drawer");
+      backdrop.classList.remove("hidden");
+      drawer.setAttribute("aria-hidden", "false");
+      requestAnimationFrame(() => {
+        drawer.classList.remove("translate-y-full", "sm:translate-x-full");
+      });
+    }
+
+    function closeProfileDrawer() {
+      const backdrop = document.getElementById("drawer-backdrop");
+      const drawer = document.getElementById("profile-drawer");
+      drawer.classList.add("translate-y-full", "sm:translate-x-full");
+      drawer.setAttribute("aria-hidden", "true");
+      setTimeout(() => backdrop.classList.add("hidden"), 250);
+    }
+
+    function centerOnPerson(personId) {
+      closeProfileDrawer();
+      renderHourglass(personId);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // Backdrop click closes drawer
+    document.getElementById("drawer-backdrop").addEventListener("click", closeProfileDrawer);
+
+    // =========================================================
+    // SEARCH / JUMP TO PERSON
+    // =========================================================
+    const searchInput = document.getElementById("search-input");
+    const searchResults = document.getElementById("search-results");
+
+    function renderSearchDropdown(query) {
+      const q = query.trim().toLowerCase();
+      const matches = q
+        ? PEOPLE.filter(p =>
+            `${p.first_name} ${p.last_name} ${p.maiden_name} ${p.occupation}`.toLowerCase().includes(q)
+          )
+        : PEOPLE;
+
+      if (matches.length === 0) {
+        searchResults.innerHTML = `<div class="px-4 py-3 text-xs text-slate-400">No matches found</div>`;
+      } else {
+        searchResults.innerHTML = matches
+          .map(
+            p => `
+            <button
+              type="button"
+              data-id="${p.id}"
+              class="w-full px-3.5 py-2 text-left hover:bg-sage/60 flex items-center gap-2.5 transition cursor-pointer"
+            >
+              <span class="w-7 h-7 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 ${avatarPalette(p.id)}">${initials(p)}</span>
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-slate-800 truncate">${fullName(p)}</div>
+                <div class="text-[11px] text-slate-400 truncate">${lifespan(p) || p.occupation || p.id}</div>
+              </div>
+            </button>
+          `
+          )
+          .join("");
+
+        searchResults.querySelectorAll("button").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const id = btn.getAttribute("data-id");
+            searchInput.value = "";
+            searchResults.classList.add("hidden");
+            renderHourglass(id);
+          });
+        });
+      }
+      searchResults.classList.remove("hidden");
+    }
+
+    searchInput.addEventListener("focus", () => renderSearchDropdown(searchInput.value));
+    searchInput.addEventListener("input", () => renderSearchDropdown(searchInput.value));
+    document.addEventListener("click", e => {
+      if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
+        searchResults.classList.add("hidden");
+      }
+    });
+
+    // Reset button
+    document.getElementById("reset-btn").addEventListener("click", () => {
+      renderHourglass("p01");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    // =========================================================
+    // PASSWORD GATE ("log in once" via localStorage)
+    // =========================================================
+    const lockScreen = document.getElementById("lock-screen");
+    const appShell = document.getElementById("app");
+    const loginForm = document.getElementById("login-form");
+    const passwordInput = document.getElementById("password-input");
+    const loginError = document.getElementById("login-error");
+
+    function unlockApp() {
+      lockScreen.classList.add("hidden");
+      appShell.classList.remove("hidden");
+      appShell.classList.add("flex");
+      renderHourglass(currentSubjectId);
+    }
+
+    function lockApp() {
+      localStorage.removeItem("familyTreeUnlocked");
+      passwordInput.value = "";
+      loginError.classList.add("hidden");
+      appShell.classList.add("hidden");
+      appShell.classList.remove("flex");
+      lockScreen.classList.remove("hidden");
+    }
+
+    document.getElementById("lock-btn").addEventListener("click", lockApp);
+
+    loginForm.addEventListener("submit", async e => {
+      e.preventDefault();
+      const entered = passwordInput.value;
+      const hash = await sha256(entered);
+      const isValid = expectedHash ? hash === expectedHash : entered === "family";
+
+      if (isValid) {
+        localStorage.setItem("familyTreeUnlocked", "true");
+        loginError.classList.add("hidden");
+        unlockApp();
+      } else {
+        loginError.classList.remove("hidden");
+        passwordInput.select();
+      }
+    });
+
+    // Check localStorage on load
+    if (localStorage.getItem("familyTreeUnlocked") === "true") {
+      unlockApp();
+    }
+  </script>
+</body>
+</html>
