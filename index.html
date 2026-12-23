@@ -731,40 +731,74 @@
         container.appendChild(mobSibWrap);
       }
 
-      // 4. CHILDREN ROW
+      // 4 & 5. CHILDREN + SPOUSES + GRANDCHILDREN (Grouped by Family Branch)
       if (children.length > 0) {
         const vLine = document.createElement("div");
         vLine.className = "connector-v h-8";
         container.appendChild(vLine);
 
         const cLabel = document.createElement("div");
-        cLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2";
-        cLabel.textContent = children.length > 1 ? "Children" : "Child";
+        cLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-3";
+        cLabel.textContent = children.length > 1 ? "Children & Families" : "Child & Family";
         container.appendChild(cLabel);
 
-        const cRow = document.createElement("div");
-        cRow.className = "flex flex-wrap justify-center gap-3";
-        children.forEach(child => cRow.appendChild(createNodeCard(child, "descendant")));
-        container.appendChild(cRow);
+        const branchesRow = document.createElement("div");
+        branchesRow.className = "w-full flex flex-wrap justify-center items-start gap-4 sm:gap-6";
+
+        children.forEach(child => {
+          const childSpouses = getSpouses(child);
+          const childKids = getChildren(child); // Grandchildren from this specific child
+          const hasBranchExtras = childSpouses.length > 0 || childKids.length > 0;
+
+          // Each child gets their own vertical branch container
+          const branch = document.createElement("div");
+          branch.className = hasBranchExtras
+            ? "flex flex-col items-center p-3 sm:p-4 rounded-3xl bg-white/60 border border-slate-200/80 shadow-xs"
+            : "flex flex-col items-center";
+
+          // Couple row: Child + Spouse(s)
+          const coupleRow = document.createElement("div");
+          coupleRow.className = "flex flex-wrap sm:flex-nowrap items-center justify-center gap-2 sm:gap-0";
+          coupleRow.appendChild(createNodeCard(child, "descendant"));
+
+          childSpouses.forEach(sp => {
+            const heart = document.createElement("div");
+            heart.className = "flex items-center justify-center px-1.5 py-0.5";
+            heart.innerHTML = `
+              <span class="hidden sm:block w-2.5 h-0.5 bg-slate-300"></span>
+              <svg class="w-3.5 h-3.5 mx-0.5 fill-rose-400/80" viewBox="0 0 24 24">
+                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+              </svg>
+              <span class="hidden sm:block w-2.5 h-0.5 bg-slate-300"></span>
+            `;
+            coupleRow.appendChild(heart);
+            coupleRow.appendChild(createNodeCard(sp, "spouse"));
+          });
+
+          branch.appendChild(coupleRow);
+
+          // Grandchildren belonging to this specific child
+          if (childKids.length > 0) {
+            const branchVLine = document.createElement("div");
+            branchVLine.className = "connector-v h-6";
+            branch.appendChild(branchVLine);
+
+            const kidsLabel = document.createElement("div");
+            kidsLabel.className = "text-[10px] font-semibold uppercase tracking-widest text-slate-400 mb-2";
+            kidsLabel.textContent = childKids.length > 1 ? "Grandchildren" : "Grandchild";
+            branch.appendChild(kidsLabel);
+
+            const kidsRow = document.createElement("div");
+            kidsRow.className = "flex flex-wrap justify-center gap-2.5";
+            childKids.forEach(gk => kidsRow.appendChild(createNodeCard(gk, "descendant")));
+            branch.appendChild(kidsRow);
+          }
+
+          branchesRow.appendChild(branch);
+        });
+
+        container.appendChild(branchesRow);
       }
-
-      // 5. GRANDCHILDREN ROW
-      if (grandchildren.length > 0) {
-        const vLine = document.createElement("div");
-        vLine.className = "connector-v h-7";
-        container.appendChild(vLine);
-
-        const gcLabel = document.createElement("div");
-        gcLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2";
-        gcLabel.textContent = grandchildren.length > 1 ? "Grandchildren" : "Grandchild";
-        container.appendChild(gcLabel);
-
-        const gcRow = document.createElement("div");
-        gcRow.className = "flex flex-wrap justify-center gap-3";
-        grandchildren.forEach(gc => gcRow.appendChild(createNodeCard(gc, "descendant")));
-        container.appendChild(gcRow);
-      }
-    }
 
     // =========================================================
     // PROFILE DRAWER
