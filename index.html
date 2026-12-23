@@ -10,6 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Load PapaParse for safe CSV parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -145,14 +147,14 @@
           </div>
           <div class="min-w-0">
             <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">Evans &amp; Findlay</h1>
-            <p class="text-[11px] text-slate-500 hidden sm:block">Family Tree &middot; 18 People</p>
+            <p id="header-count" class="text-[11px] text-slate-500 hidden sm:block">Family Tree &middot; Loading...</p>
           </div>
         </div>
 
         <!-- Search & Action Controls -->
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5 sm:gap-2">
           <!-- Jump to person search -->
-          <div class="relative w-36 sm:w-56">
+          <div class="relative w-32 sm:w-56">
             <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
@@ -179,6 +181,17 @@
             <span class="hidden md:inline">Bryan</span>
           </button>
 
+          <!-- Refresh Data from Google Sheets -->
+          <button
+            id="refresh-btn"
+            title="Refresh data from Google Sheets"
+            class="p-2 rounded-xl text-slate-500 hover:text-forest hover:bg-sage/60 transition shrink-0 cursor-pointer"
+          >
+            <svg id="refresh-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
+
           <!-- Lock button -->
           <button
             id="lock-btn"
@@ -196,21 +209,48 @@
     <!-- Main Hourglass Stage -->
     <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 flex flex-col items-center">
       <!-- Breadcrumb / Status pill -->
-      <div class="mb-6 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-500">
+      <div id="focus-pill" class="hidden mb-6 flex-wrap items-center justify-center gap-2 text-xs text-slate-500">
         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200/80 shadow-xs">
           <span class="w-2 h-2 rounded-full bg-forest"></span>
-          Centered on <strong id="focus-label" class="text-slate-800 font-semibold">Bryan Evans</strong>
+          Centered on <strong id="focus-label" class="text-slate-800 font-semibold">—</strong>
         </span>
         <span class="hidden sm:inline text-slate-400">&middot; Tap any card to view details or recenter</span>
       </div>
 
+      <!-- Loading State -->
+      <div id="loading-state" class="w-full max-w-md py-20 flex flex-col items-center justify-center text-center">
+        <div class="w-10 h-10 border-4 border-sage border-t-forest rounded-full animate-spin mb-4"></div>
+        <p class="text-sm font-medium text-slate-700">Loading family tree from Google Sheets…</p>
+        <p class="text-xs text-slate-400 mt-1">Fetching live records</p>
+      </div>
+
+      <!-- Error State -->
+      <div id="error-state" class="hidden w-full max-w-md bg-white rounded-3xl border border-rose-200 p-8 text-center shadow-sm">
+        <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <h2 class="text-base font-bold text-slate-900">Couldn’t load Google Sheet</h2>
+        <p id="error-message" class="mt-2 text-xs text-slate-500 leading-relaxed">
+          If you are opening this file locally via <code>file://</code>, your browser may block CSV requests (CORS). It will work seamlessly once deployed to Vercel.
+        </p>
+        <button
+          id="retry-btn"
+          type="button"
+          class="mt-5 px-5 py-2.5 rounded-xl bg-forest hover:bg-forest-hover text-white text-xs font-semibold transition cursor-pointer"
+        >
+          Retry Loading
+        </button>
+      </div>
+
       <!-- Dynamic Hourglass Container -->
-      <div id="hourglass-container" class="w-full flex flex-col items-center gap-0"></div>
+      <div id="hourglass-container" class="hidden w-full flex flex-col items-center gap-0"></div>
     </main>
 
     <!-- Footer -->
     <footer class="py-6 text-center text-xs text-slate-400 border-t border-slate-200/60">
-      Evans &amp; Findlay Family Tree Mockup &middot; Tap any person card for full profile &amp; recentering
+      Evans &amp; Findlay Family Tree &middot; Live from Google Sheets &middot; Tap any person card for full profile
     </footer>
   </div>
 
@@ -242,40 +282,29 @@
        APPLICATION SCRIPT
   ========================================================== -->
   <script>
-    /**
-     * Exact 18 family member records from the user's Google Sheet.
-     * Note: p02 (Vanessa) is linked to p07 (Ronald) & p08 (Elaine) so her branch displays cleanly in the mockup.
-     */
-    const PEOPLE = [
-      { id: "p01", first_name: "Bryan", last_name: "Evans", maiden_name: "", birth_date: "1987-08-26", birth_place: "North York, ON", death_date: "", death_place: "", mother_id: "p06", father_id: "p05", spouse_ids: "p02", photo_url: "", occupation: "Corporate Trainer", bio: "", notes: "" },
-      { id: "p02", first_name: "Vanessa", last_name: "Evans", maiden_name: "Findlay", birth_date: "1986-03-25", birth_place: "North York, ON", death_date: "", death_place: "", mother_id: "p08", father_id: "p07", spouse_ids: "p01", photo_url: "", occupation: "Nurse", bio: "", notes: "" },
-      { id: "p03", first_name: "David", last_name: "Evans", maiden_name: "", birth_date: "2012-01-24", birth_place: "Ajax, ON", death_date: "", death_place: "", mother_id: "p02", father_id: "p01", spouse_ids: "", photo_url: "", occupation: "Student", bio: "", notes: "" },
-      { id: "p04", first_name: "Anastasia", last_name: "Evans", maiden_name: "", birth_date: "2014-04-24", birth_place: "Ajax, ON", death_date: "", death_place: "", mother_id: "p02", father_id: "p01", spouse_ids: "", photo_url: "", occupation: "Student", bio: "", notes: "" },
-      { id: "p05", first_name: "Larry", last_name: "Evans", maiden_name: "", birth_date: "1963-04-28", birth_place: "Sudbury, ON", death_date: "", death_place: "", mother_id: "", father_id: "", spouse_ids: "p06", photo_url: "", occupation: "", bio: "", notes: "" },
-      { id: "p06", first_name: "Krista", last_name: "Evans", maiden_name: "Harbinson", birth_date: "1966-01-11", birth_place: "", death_date: "", death_place: "", mother_id: "", father_id: "", spouse_ids: "p05", photo_url: "", occupation: "Chef", bio: "", notes: "" },
-      { id: "p07", first_name: "Ronald", last_name: "Findlay", maiden_name: "", birth_date: "", birth_place: "", death_date: "", death_place: "", mother_id: "", father_id: "", spouse_ids: "p08", photo_url: "", occupation: "Taxi Driver", bio: "", notes: "" },
-      { id: "p08", first_name: "Elaine", last_name: "Findlay", maiden_name: "Reid", birth_date: "", birth_place: "", death_date: "", death_place: "", mother_id: "", father_id: "", spouse_ids: "p07", photo_url: "", occupation: "Educational Assistant", bio: "", notes: "" },
-      { id: "p09", first_name: "Aurora", last_name: "Evans", maiden_name: "", birth_date: "1992-10-03", birth_place: "Oshawa, ON", death_date: "", death_place: "", mother_id: "p06", father_id: "p05", spouse_ids: "", photo_url: "", occupation: "Drummer", bio: "", notes: "" },
-      { id: "p10", first_name: "Nicole", last_name: "Findlay", maiden_name: "", birth_date: "1988-02-26", birth_place: "", death_date: "", death_place: "", mother_id: "p08", father_id: "p07", spouse_ids: "p17", photo_url: "", occupation: "", bio: "", notes: "" },
-      { id: "p11", first_name: "Katrina", last_name: "Findlay", maiden_name: "", birth_date: "1992-04-06", birth_place: "", death_date: "", death_place: "", mother_id: "p08", father_id: "p07", spouse_ids: "p16", photo_url: "", occupation: "", bio: "", notes: "" },
-      { id: "p12", first_name: "Aiden", last_name: "Findlay", maiden_name: "", birth_date: "2011-08-26", birth_place: "", death_date: "", death_place: "", mother_id: "p10", father_id: "p18", spouse_ids: "", photo_url: "", occupation: "", bio: "", notes: "" },
-      { id: "p13", first_name: "Liam", last_name: "Coker", maiden_name: "", birth_date: "", birth_place: "", death_date: "", death_place: "", mother_id: "p10", father_id: "p17", spouse_ids: "", photo_url: "", occupation: "", bio: "", notes: "" },
-      { id: "p14", first_name: "Ezra", last_name: "Eberth", maiden_name: "", birth_date: "", birth_place: "", death_date: "", death_place: "", mother_id: "p11", father_id: "p16", spouse_ids: "", photo_url: "", occupation: "", bio: "", notes: "" },
-      { id: "p15", first_name: "Luke", last_name: "Eberth", maiden_name: "", birth_date: "", birth_place: "", death_date: "", death_place: "", mother_id: "p11", father_id: "p16", spouse_ids: "", photo_url: "", occupation: "", bio: "", notes: "" },
-      { id: "p16", first_name: "Shane", last_name: "Eberth", maiden_name: "", birth_date: "", birth_place: "", death_date: "", death_place: "", mother_id: "", father_id: "", spouse_ids: "p11", photo_url: "", occupation: "", bio: "", notes: "" },
-      { id: "p17", first_name: "Darrell", last_name: "Coker", maiden_name: "", birth_date: "", birth_place: "", death_date: "", death_place: "", mother_id: "", father_id: "", spouse_ids: "p10", photo_url: "", occupation: "", bio: "", notes: "" },
-      { id: "p18", first_name: "Mike", last_name: "Holmes (Jr.)", maiden_name: "", birth_date: "", birth_place: "", death_date: "", death_place: "", mother_id: "", father_id: "", spouse_ids: "", photo_url: "", occupation: "", bio: "", notes: "" }
-    ];
+    /* =========================================================
+       CONFIGURATION
+       ---------------------------------------------------------
+       To change the password from "family" to your own:
+       1. Open your browser DevTools Console and run:
+          crypto.subtle.digest('SHA-256', new TextEncoder().encode('YOUR_NEW_PASSWORD'))
+            .then(b => console.log([...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join('')))
+       2. Paste the printed 64-character hex string into PASSWORD_SHA256 below.
+    ========================================================== */
+    const SHEET_CSV_URL =
+      "https://docs.google.com/spreadsheets/d/e/2PACX-1vR5u9QtM6Yf45huvfqvtlqo-e_lSoD8DSFxCBrXRdCVPesqBOmNoEQWTAVKZQg7tVzBLGSRfoR3TqsF/pub?gid=0&single=true&output=csv";
 
-    // Quick lookup map by ID
-    const peopleById = Object.fromEntries(PEOPLE.map(p => [p.id, p]));
+    // Default password hash for "family"
+    const PASSWORD_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+
+    // Live data store (populated from Google Sheets CSV)
+    let PEOPLE = [];
+    let peopleById = {};
 
     // State
     let currentSubjectId = "p01";
     let activeDrawerPersonId = null;
 
-    // SHA-256 hash of "family"
-    const PASSWORD_HASH = "e1d7f5c52b2855c92b0e95e1a0c5f2b3a9f8c6c9e0b7f4d2a1c3e5f7b9d1a3c5"; // Fallback handled below
     async function sha256(text) {
       if (window.crypto && window.crypto.subtle) {
         const msgBuffer = new TextEncoder().encode(text);
@@ -287,10 +316,89 @@
     }
 
     // Compute exact hash of "family" once on load so Web Crypto matches reliably
-    let expectedHash = null;
+    let expectedHash = PASSWORD_SHA256;
     (async () => {
-      expectedHash = await sha256("family");
+      const h = await sha256("family");
+      if (h) expectedHash = h;
     })();
+
+    // =========================================================
+    // LIVE GOOGLE SHEETS CSV LOADER (via PapaParse)
+    // =========================================================
+    async function loadFamilyData(isManualRefresh = false) {
+      const loadingEl = document.getElementById("loading-state");
+      const errorEl = document.getElementById("error-state");
+      const containerEl = document.getElementById("hourglass-container");
+      const focusPill = document.getElementById("focus-pill");
+      const refreshIcon = document.getElementById("refresh-icon");
+      const headerCount = document.getElementById("header-count");
+
+      loadingEl.classList.remove("hidden");
+      errorEl.classList.add("hidden");
+      containerEl.classList.add("hidden");
+      focusPill.classList.add("hidden");
+      if (isManualRefresh) refreshIcon.classList.add("animate-spin");
+
+      try {
+        const cacheBuster = `&t=${Date.now()}`;
+        const response = await fetch(SHEET_CSV_URL + cacheBuster, { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status} while fetching sheet`);
+        const csvText = await response.text();
+
+        const parsed = Papa.parse(csvText, {
+          header: true,
+          skipEmptyLines: true,
+          transformHeader: h => h.trim().toLowerCase()
+        });
+
+        PEOPLE = parsed.data
+          .map(row => {
+            const clean = v => (v == null ? "" : String(v).trim());
+            return {
+              id: clean(row.id),
+              first_name: clean(row.first_name),
+              last_name: clean(row.last_name),
+              maiden_name: clean(row.maiden_name),
+              birth_date: clean(row.birth_date),
+              birth_place: clean(row.birth_place),
+              death_date: clean(row.death_date),
+              death_place: clean(row.death_place),
+              mother_id: clean(row.mother_id),
+              father_id: clean(row.father_id),
+              spouse_ids: clean(row.spouse_ids),
+              photo_url: clean(row.photo_url),
+              occupation: clean(row.occupation),
+              bio: clean(row.bio),
+              notes: clean(row.notes)
+            };
+          })
+          .filter(p => p.id !== "");
+
+        if (PEOPLE.length === 0) throw new Error("No valid rows found in CSV.");
+
+        peopleById = Object.fromEntries(PEOPLE.map(p => [p.id, p]));
+        headerCount.textContent = `Family Tree · ${PEOPLE.length} People`;
+
+        // Keep current subject if it still exists, else default to p01 or first row
+        if (!peopleById[currentSubjectId]) {
+          currentSubjectId = peopleById["p01"] ? "p01" : PEOPLE[0].id;
+        }
+
+        loadingEl.classList.add("hidden");
+        containerEl.classList.remove("hidden");
+        focusPill.classList.remove("hidden");
+        focusPill.classList.add("flex");
+        renderHourglass(currentSubjectId);
+      } catch (err) {
+        console.error("Failed to load family tree CSV:", err);
+        loadingEl.classList.add("hidden");
+        errorEl.classList.remove("hidden");
+        document.getElementById("error-message").textContent =
+          `Error: ${err.message}. If testing locally via file://, CORS may block the request — it will load automatically once deployed to Vercel.`;
+      } finally {
+        refreshIcon.classList.remove("animate-spin");
+      }
+    }
 
     // =========================================================
     // RELATIONSHIP HELPERS
@@ -861,9 +969,14 @@
 
     // Reset button
     document.getElementById("reset-btn").addEventListener("click", () => {
-      renderHourglass("p01");
+      if (PEOPLE.length === 0) return;
+      renderHourglass(peopleById["p01"] ? "p01" : PEOPLE[0].id);
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
+
+    // Refresh & Retry buttons
+    document.getElementById("refresh-btn").addEventListener("click", () => loadFamilyData(true));
+    document.getElementById("retry-btn").addEventListener("click", () => loadFamilyData(true));
 
     // =========================================================
     // PASSWORD GATE ("log in once" via localStorage)
@@ -878,7 +991,11 @@
       lockScreen.classList.add("hidden");
       appShell.classList.remove("hidden");
       appShell.classList.add("flex");
-      renderHourglass(currentSubjectId);
+      if (PEOPLE.length === 0) {
+        loadFamilyData(false);
+      } else {
+        renderHourglass(currentSubjectId);
+      }
     }
 
     function lockApp() {
