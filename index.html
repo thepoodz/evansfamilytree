@@ -695,9 +695,27 @@
       const middleRow = document.createElement("div");
       middleRow.className = "flex flex-nowrap items-start gap-4 w-max mx-auto px-2";
 
-      // Split siblings left/right around the Subject for balanced symmetry
-      const leftSiblings = siblings.slice(0, Math.ceil(siblings.length / 2));
-      const rightSiblings = siblings.slice(Math.ceil(siblings.length / 2));
+      // Sort siblings by birth date (oldest first) and split relative to Subject
+      const compareByAge = (a, b) => {
+        if (!a.birth_date && !b.birth_date) return 0;
+        if (!a.birth_date) return 1; // unknown birthdates go to the end
+        if (!b.birth_date) return -1;
+        return a.birth_date.localeCompare(b.birth_date);
+      };
+
+      const leftSiblings = [];
+      const rightSiblings = [];
+
+      siblings.forEach(sib => {
+        if (subject.birth_date && sib.birth_date && sib.birth_date < subject.birth_date) {
+          leftSiblings.push(sib);
+        } else {
+          rightSiblings.push(sib);
+        }
+      });
+
+      leftSiblings.sort(compareByAge);
+      rightSiblings.sort(compareByAge);
 
       function buildSiblingColumn(sib) {
         const col = document.createElement("div");
