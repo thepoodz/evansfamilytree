@@ -44,12 +44,13 @@
       box-shadow: 0 10px 25px -5px rgba(31, 78, 61, 0.12), 0 8px 10px -6px rgba(31, 78, 61, 0.08);
     }
 
-    /* Faded siblings effect */
-    .sibling-card {
-      opacity: 0.55;
+    /* Faded sibling column effect */
+    .sibling-branch {
+      opacity: 0.6;
+      transition: opacity 0.2s ease;
     }
-    .sibling-card:hover,
-    .sibling-card:focus-visible {
+    .sibling-branch:hover,
+    .sibling-branch:focus-within {
       opacity: 1;
     }
 
@@ -544,11 +545,10 @@
     // =========================================================
     function createNodeCard(person, role = "default") {
       const isSubject = role === "subject";
-      const isSibling = role === "sibling";
       const isSpouse = role === "spouse";
 
       const wrapper = document.createElement("div");
-      wrapper.className = "relative group " + (isSibling ? "shrink-0" : "");
+      wrapper.className = "relative group w-full";
 
       const btn = document.createElement("button");
       btn.type = "button";
@@ -558,13 +558,11 @@
         "node-card cursor-pointer text-left rounded-2xl bg-white border flex items-center gap-3 px-3.5 py-3 shadow-sm focus:outline-none focus:ring-2 focus:ring-forest/40 w-full ";
 
       if (isSubject) {
-        cardClasses += "border-forest border-2 subject-ring min-w-[190px] sm:min-w-[215px]";
+        cardClasses += "border-forest border-2 subject-ring";
       } else if (isSpouse) {
-        cardClasses += "border-sage-border hover:border-forest/60 min-w-[175px] sm:min-w-[200px] pr-9";
-      } else if (isSibling) {
-        cardClasses += "sibling-card border-slate-200 hover:border-slate-300 min-w-[155px] sm:min-w-[170px] pr-9";
+        cardClasses += "border-sage-border hover:border-forest/60 pr-9";
       } else {
-        cardClasses += "border-slate-200 hover:border-forest/50 min-w-[165px] sm:min-w-[185px] pr-9";
+        cardClasses += "border-slate-200 hover:border-forest/50 pr-9";
       }
 
       btn.className = cardClasses;
@@ -650,7 +648,12 @@
 
         const gpRow = document.createElement("div");
         gpRow.className = "flex flex-wrap justify-center gap-3";
-        grandparents.forEach(gp => gpRow.appendChild(createNodeCard(gp, "ancestor")));
+        grandparents.forEach(gp => {
+          const wrap = document.createElement("div");
+          wrap.className = "w-[185px]";
+          wrap.appendChild(createNodeCard(gp, "ancestor"));
+          gpRow.appendChild(wrap);
+        });
         container.appendChild(gpRow);
 
         const vLine = document.createElement("div");
@@ -668,7 +671,10 @@
         const pRow = document.createElement("div");
         pRow.className = "flex flex-wrap justify-center items-center gap-3";
         parents.forEach((parent, idx) => {
-          pRow.appendChild(createNodeCard(parent, "ancestor"));
+          const wrap = document.createElement("div");
+          wrap.className = "w-[185px]";
+          wrap.appendChild(createNodeCard(parent, "ancestor"));
+          pRow.appendChild(wrap);
           if (idx === 0 && parents.length === 2) {
             const plus = document.createElement("div");
             plus.className = "hidden sm:flex items-center justify-center w-6 h-0.5 bg-slate-300";
@@ -682,65 +688,55 @@
         container.appendChild(vLine);
       }
 
-      // 3. MIDDLE ROW: SUBJECT + PARTNERS (+ FADED SIBLINGS)
-      const middleWrap = document.createElement("div");
-      middleWrap.className = "w-full flex flex-col lg:flex-row items-center justify-center gap-4 lg:gap-6";
+      // 3. MIDDLE ROW: SUBJECT + SIBLINGS (Horizontally scrolling vertical columns with stacked partners)
+      const middleScrollWrap = document.createElement("div");
+      middleScrollWrap.className = "w-full overflow-x-auto no-scrollbar py-1 px-2";
 
+      const middleRow = document.createElement("div");
+      middleRow.className = "flex flex-nowrap items-start gap-4 w-max mx-auto px-2";
+
+      // Split siblings left/right around the Subject for balanced symmetry
       const leftSiblings = siblings.slice(0, Math.ceil(siblings.length / 2));
       const rightSiblings = siblings.slice(Math.ceil(siblings.length / 2));
 
-      if (leftSiblings.length > 0) {
-        const leftBox = document.createElement("div");
-        leftBox.className = "hidden lg:flex items-center gap-2.5";
-        leftSiblings.forEach(s => leftBox.appendChild(createNodeCard(s, "sibling")));
-        const hLine = document.createElement("div");
-        hLine.className = "w-5 h-0.5 bg-slate-200";
-        leftBox.appendChild(hLine);
-        middleWrap.appendChild(leftBox);
+      function buildSiblingColumn(sib) {
+        const col = document.createElement("div");
+        col.className =
+          "sibling-branch w-[205px] shrink-0 flex flex-col items-center p-3 rounded-3xl bg-white/60 border border-slate-200/80 shadow-xs";
+
+        col.appendChild(createNodeCard(sib, "sibling"));
+
+        const sibPartners = getPartnerEntries(sib);
+        sibPartners.forEach(entry => {
+          col.appendChild(renderRelationBadge(entry.status, true));
+          col.appendChild(createNodeCard(entry.person, "spouse"));
+        });
+
+        return col;
       }
 
-      const coupleBand = document.createElement("div");
-      coupleBand.className =
-        "flex flex-col sm:flex-row flex-wrap items-center justify-center gap-2 sm:gap-0 bg-sage/40 border border-sage-border/60 rounded-3xl p-2.5 sm:p-3";
+      // Left siblings
+      leftSiblings.forEach(s => middleRow.appendChild(buildSiblingColumn(s)));
 
-      coupleBand.appendChild(createNodeCard(subject, "subject"));
+      // Subject column (highlighted, partners stacked directly below)
+      const subjectCol = document.createElement("div");
+      subjectCol.className =
+        "w-[225px] shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-sage/45 border border-sage-border shadow-sm";
+
+      subjectCol.appendChild(createNodeCard(subject, "subject"));
 
       partners.forEach(entry => {
-        coupleBand.appendChild(renderRelationBadge(entry.status, false));
-        coupleBand.appendChild(createNodeCard(entry.person, "spouse"));
+        subjectCol.appendChild(renderRelationBadge(entry.status, true));
+        subjectCol.appendChild(createNodeCard(entry.person, "spouse"));
       });
 
-      middleWrap.appendChild(coupleBand);
+      middleRow.appendChild(subjectCol);
 
-      if (rightSiblings.length > 0) {
-        const rightBox = document.createElement("div");
-        rightBox.className = "hidden lg:flex items-center gap-2.5";
-        const hLine = document.createElement("div");
-        hLine.className = "w-5 h-0.5 bg-slate-200";
-        rightBox.appendChild(hLine);
-        rightSiblings.forEach(s => rightBox.appendChild(createNodeCard(s, "sibling")));
-        middleWrap.appendChild(rightBox);
-      }
+      // Right siblings
+      rightSiblings.forEach(s => middleRow.appendChild(buildSiblingColumn(s)));
 
-      container.appendChild(middleWrap);
-
-      // Mobile / Tablet scrollable Siblings strip
-      if (siblings.length > 0) {
-        const mobSibWrap = document.createElement("div");
-        mobSibWrap.className = "lg:hidden w-full mt-4";
-
-        const sLabel = document.createElement("div");
-        sLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 text-center mb-2";
-        sLabel.textContent = siblings.length > 1 ? "Siblings" : "Sibling";
-        mobSibWrap.appendChild(sLabel);
-
-        const strip = document.createElement("div");
-        strip.className = "flex gap-2.5 overflow-x-auto no-scrollbar pb-1 justify-start sm:justify-center px-1";
-        siblings.forEach(s => strip.appendChild(createNodeCard(s, "sibling")));
-        mobSibWrap.appendChild(strip);
-
-        container.appendChild(mobSibWrap);
-      }
+      middleScrollWrap.appendChild(middleRow);
+      container.appendChild(middleScrollWrap);
 
       // 4 & 5. CHILDREN + PARTNERS + GRANDCHILDREN (Horizontally scrolling vertical columns)
       if (children.length > 0) {
@@ -772,15 +768,11 @@
           branch.className =
             "w-[220px] shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-white/70 border border-slate-200/80 shadow-xs";
 
-          const childCard = createNodeCard(child, "descendant");
-          childCard.classList.add("w-full");
-          branch.appendChild(childCard);
+          branch.appendChild(createNodeCard(child, "descendant"));
 
           childPartners.forEach(entry => {
             branch.appendChild(renderRelationBadge(entry.status, true));
-            const spCard = createNodeCard(entry.person, "spouse");
-            spCard.classList.add("w-full");
-            branch.appendChild(spCard);
+            branch.appendChild(createNodeCard(entry.person, "spouse"));
           });
 
           if (childKids.length > 0) {
@@ -795,11 +787,7 @@
 
             const kidsCol = document.createElement("div");
             kidsCol.className = "w-full flex flex-col gap-2";
-            childKids.forEach(gk => {
-              const gkCard = createNodeCard(gk, "descendant");
-              gkCard.classList.add("w-full");
-              kidsCol.appendChild(gkCard);
-            });
+            childKids.forEach(gk => kidsCol.appendChild(createNodeCard(gk, "descendant")));
             branch.appendChild(kidsCol);
           }
 
