@@ -566,7 +566,10 @@
         ${avatarHtml}
         <div class="min-w-0 flex-1">
           ${roleTag}
-          <div class="text-sm font-semibold text-slate-900 leading-tight break-words">${person.first_name}${person.last_name ? ` <span class="inline-block">${person.last_name}</span>` : ""}</div>
+          <div class="text-sm font-semibold text-slate-900 leading-tight break-words">
+            <div>${person.first_name}</div>
+              ${person.last_name ? `<div class="text-slate-700 font-medium">${person.last_name}</div>` : ""}
+          </div>
           <div class="text-xs text-slate-500 mt-0.5 truncate">${yearText || (person.occupation || "&nbsp;")}</div>
         </div>
       `;
