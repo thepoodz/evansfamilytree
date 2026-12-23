@@ -311,13 +311,6 @@
       return null;
     }
 
-    // Compute exact hash of "family" once on load so Web Crypto matches reliably
-    let expectedHash = PASSWORD_SHA256;
-    (async () => {
-      const h = await sha256("family");
-      if (h) expectedHash = h;
-    })();
-
     // =========================================================
     // LIVE GOOGLE SHEETS CSV LOADER (via PapaParse)
     // =========================================================
