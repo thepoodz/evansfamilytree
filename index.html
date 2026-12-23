@@ -516,7 +516,7 @@
       return AVATAR_PALETTES[sum % AVATAR_PALETTES.length];
     }
 
-    // =========================================================
+  // =========================================================
     // RENDER NODE CARD
     // =========================================================
     function createNodeCard(person, role = "default") {
@@ -524,21 +524,25 @@
       const isSibling = role === "sibling";
       const isSpouse = role === "spouse";
 
+      // Wrapper div so the bullseye button can sit cleanly in the bottom-right corner
+      const wrapper = document.createElement("div");
+      wrapper.className = "relative group " + (isSibling ? "shrink-0" : "");
+
       const btn = document.createElement("button");
       btn.type = "button";
       btn.onclick = () => openProfileDrawer(person.id);
 
       let cardClasses =
-        "node-card cursor-pointer text-left rounded-2xl bg-white border flex items-center gap-3 px-3.5 py-3 shadow-sm focus:outline-none focus:ring-2 focus:ring-forest/40 ";
+        "node-card cursor-pointer text-left rounded-2xl bg-white border flex items-center gap-3 px-3.5 py-3 shadow-sm focus:outline-none focus:ring-2 focus:ring-forest/40 w-full ";
 
       if (isSubject) {
         cardClasses += "border-forest border-2 subject-ring min-w-[190px] sm:min-w-[215px]";
       } else if (isSpouse) {
-        cardClasses += "border-sage-border hover:border-forest/60 min-w-[175px] sm:min-w-[200px]";
+        cardClasses += "border-sage-border hover:border-forest/60 min-w-[175px] sm:min-w-[200px] pr-9";
       } else if (isSibling) {
-        cardClasses += "sibling-card border-slate-200 hover:border-slate-300 min-w-[155px] sm:min-w-[170px] shrink-0";
+        cardClasses += "sibling-card border-slate-200 hover:border-slate-300 min-w-[155px] sm:min-w-[170px] pr-9";
       } else {
-        cardClasses += "border-slate-200 hover:border-forest/50 min-w-[165px] sm:min-w-[185px]";
+        cardClasses += "border-slate-200 hover:border-forest/50 min-w-[165px] sm:min-w-[185px] pr-9";
       }
 
       btn.className = cardClasses;
@@ -567,9 +571,32 @@
         </div>
       `;
 
-      return btn;
-    }
+      wrapper.appendChild(btn);
 
+      // Quick-center bullseye button in the bottom-right corner (hidden for current Subject)
+      if (!isSubject) {
+        const centerBtn = document.createElement("button");
+        centerBtn.type = "button";
+        centerBtn.title = `Center on ${person.first_name}`;
+        centerBtn.setAttribute("aria-label", `Center hourglass on ${fullName(person)}`);
+        centerBtn.className =
+          "absolute bottom-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center text-slate-400 hover:text-forest hover:bg-sage transition cursor-pointer z-10";
+        centerBtn.onclick = e => {
+          e.stopPropagation(); // Don't open the profile drawer
+          centerOnPerson(person.id);
+        };
+        centerBtn.innerHTML = `
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="5" />
+            <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+          </svg>
+        `;
+        wrapper.appendChild(centerBtn);
+      }
+
+      return wrapper;
+    }
     // =========================================================
     // RENDER HOURGLASS
     // =========================================================
