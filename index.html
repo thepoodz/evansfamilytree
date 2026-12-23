@@ -1002,8 +1002,7 @@
       e.preventDefault();
       const entered = passwordInput.value;
       const hash = await sha256(entered);
-      const isValid = expectedHash ? hash === expectedHash : entered === "family";
-
+      const isValid = hash === PASSWORD_SHA256.trim().toLowerCase();
       if (isValid) {
         localStorage.setItem("familyTreeUnlocked", "true");
         loginError.classList.add("hidden");
