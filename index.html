@@ -53,7 +53,7 @@
       opacity: 1;
     }
 
-    /* Hide scrollbar cleanly on horizontal sibling strip */
+    /* Hide scrollbar cleanly on horizontal strips */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -62,7 +62,6 @@
       scrollbar-width: none;
     }
 
-    /* Subtle slide-in animations for drawer & fade for backdrop */
     @keyframes fadeIn {
       from { opacity: 0; }
       to { opacity: 1; }
@@ -71,18 +70,12 @@
       animation: fadeIn 0.25s ease-out forwards;
     }
 
-    /* Vertical connector lines */
     .connector-v {
       width: 2px;
       background-color: #cbd5e1;
       margin: 0 auto;
     }
-    .connector-h {
-      height: 2px;
-      background-color: #cbd5e1;
-    }
 
-    /* Soft pulse for subject badge */
     .subject-ring {
       box-shadow: 0 0 0 3px rgba(31, 78, 61, 0.15), 0 8px 20px -4px rgba(31, 78, 61, 0.18);
     }
@@ -92,7 +85,6 @@
 
   <!-- =========================================================
        LOCK SCREEN ("Log in once" password gate)
-       Demo password: "family" (stored as SHA-256 hash)
   ========================================================== -->
   <div id="lock-screen" class="fixed inset-0 z-50 bg-[#f8f7f4] flex items-center justify-center p-4">
     <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200/80 p-8 sm:p-10 text-center">
@@ -161,7 +153,6 @@
               autocomplete="off"
               class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl bg-slate-100 hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/20 transition"
             />
-            <!-- Dropdown results -->
             <div id="search-results" class="hidden absolute right-0 sm:left-0 mt-1.5 w-64 sm:w-full max-h-72 overflow-y-auto bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-40"></div>
           </div>
 
@@ -177,7 +168,7 @@
             <span class="hidden md:inline">Bryan</span>
           </button>
 
-          <!-- Refresh Data from Google Sheets -->
+          <!-- Refresh Data -->
           <button
             id="refresh-btn"
             title="Refresh data from Google Sheets"
@@ -210,7 +201,7 @@
           <span class="w-2 h-2 rounded-full bg-forest"></span>
           Centered on <strong id="focus-label" class="text-slate-800 font-semibold">—</strong>
         </span>
-        <span class="hidden sm:inline text-slate-400">&middot; Tap any card to view details or recenter</span>
+        <span class="hidden sm:inline text-slate-400">&middot; Tap card for profile &middot; Tap bullseye to recenter</span>
       </div>
 
       <!-- Loading State -->
@@ -228,9 +219,7 @@
           </svg>
         </div>
         <h2 class="text-base font-bold text-slate-900">Couldn’t load Google Sheet</h2>
-        <p id="error-message" class="mt-2 text-xs text-slate-500 leading-relaxed">
-          If you are opening this file locally via <code>file://</code>, your browser may block CSV requests (CORS). It will work seamlessly once deployed to Vercel.
-        </p>
+        <p id="error-message" class="mt-2 text-xs text-slate-500 leading-relaxed"></p>
         <button
           id="retry-btn"
           type="button"
@@ -246,12 +235,12 @@
 
     <!-- Footer -->
     <footer class="py-6 text-center text-xs text-slate-400 border-t border-slate-200/60">
-      Evans &amp; Findlay Family Tree &middot; Live from Google Sheets &middot; Tap any person card for full profile
+      Evans &amp; Findlay Family Tree &middot; Live from Google Sheets
     </footer>
   </div>
 
   <!-- =========================================================
-       PROFILE CARD SLIDE-OVER DRAWER (Desktop right / Mobile bottom sheet)
+       PROFILE CARD SLIDE-OVER DRAWER
   ========================================================== -->
   <div id="drawer-backdrop" class="hidden fixed inset-0 z-40 bg-slate-900/35 backdrop-blur-[2px] animate-fade-in"></div>
 
@@ -262,15 +251,10 @@
            sm:inset-y-0 sm:left-auto sm:right-0 sm:w-full sm:max-w-md sm:max-h-full sm:rounded-none sm:rounded-l-3xl sm:border-t-0 sm:border-l sm:translate-y-0 sm:translate-x-full"
     aria-hidden="true"
   >
-    <!-- Mobile drag handle -->
     <div class="sm:hidden pt-3 pb-1 flex justify-center">
       <div class="w-10 h-1 rounded-full bg-slate-300"></div>
     </div>
-
-    <!-- Drawer Content (rendered dynamically) -->
     <div id="drawer-content" class="flex-1 overflow-y-auto p-6 sm:p-8"></div>
-
-    <!-- Drawer Footer CTA -->
     <div id="drawer-footer" class="p-4 sm:p-6 border-t border-slate-100 bg-slate-50/70"></div>
   </aside>
 
@@ -280,24 +264,15 @@
   <script>
     /* =========================================================
        CONFIGURATION
-       ---------------------------------------------------------
-       To change the password from "family" to your own:
-       1. Open your browser DevTools Console and run:
-          crypto.subtle.digest('SHA-256', new TextEncoder().encode('YOUR_NEW_PASSWORD'))
-            .then(b => console.log([...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join('')))
-       2. Paste the printed 64-character hex string into PASSWORD_SHA256 below.
     ========================================================== */
     const SHEET_CSV_URL =
       "https://docs.google.com/spreadsheets/d/e/2PACX-1vR5u9QtM6Yf45huvfqvtlqo-e_lSoD8DSFxCBrXRdCVPesqBOmNoEQWTAVKZQg7tVzBLGSRfoR3TqsF/pub?gid=0&single=true&output=csv";
 
-    // Default password hash for "family"
-    const PASSWORD_SHA256 = "23f5839dd6ed94ed644e4071f46c66b12328592fe0ae4b4bfce68839404e4cad";
+    // PASTE YOUR 64-CHARACTER SHA-256 PASSWORD HASH HERE:
+    const PASSWORD_SHA256 = "REPLACE_WITH_YOUR_SHA256_HASH";
 
-    // Live data store (populated from Google Sheets CSV)
     let PEOPLE = [];
     let peopleById = {};
-
-    // State
     let currentSubjectId = "p01";
     let activeDrawerPersonId = null;
 
@@ -312,7 +287,7 @@
     }
 
     // =========================================================
-    // LIVE GOOGLE SHEETS CSV LOADER (via PapaParse)
+    // LIVE GOOGLE SHEETS CSV LOADER
     // =========================================================
     async function loadFamilyData(isManualRefresh = false) {
       const loadingEl = document.getElementById("loading-state");
@@ -368,7 +343,6 @@
         peopleById = Object.fromEntries(PEOPLE.map(p => [p.id, p]));
         headerCount.textContent = `Family Tree · ${PEOPLE.length} People`;
 
-        // Keep current subject if it still exists, else default to p01 or first row
         if (!peopleById[currentSubjectId]) {
           currentSubjectId = peopleById["p01"] ? "p01" : PEOPLE[0].id;
         }
@@ -390,18 +364,83 @@
     }
 
     // =========================================================
-    // RELATIONSHIP HELPERS
+    // RELATIONSHIP HELPERS (supports :sep, :div, :wid, :partner & auto co-parents)
     // =========================================================
     function getPerson(id) {
       return id ? peopleById[id.trim()] || null : null;
     }
 
-    function getSpouses(person) {
+    function getSpouseEntries(person) {
       if (!person || !person.spouse_ids) return [];
       return person.spouse_ids
         .split(",")
-        .map(s => getPerson(s))
+        .map(raw => {
+          const [idPart, statusPart] = raw.trim().split(":");
+          const p = getPerson(idPart);
+          if (!p) return null;
+          return {
+            person: p,
+            status: (statusPart || "married").trim().toLowerCase()
+          };
+        })
         .filter(Boolean);
+    }
+
+    function getSpouses(person) {
+      return getSpouseEntries(person).map(e => e.person);
+    }
+
+    // Returns ALL partners: listed spouses + anyone who shares a child with this person
+    function getPartnerEntries(person) {
+      if (!person) return [];
+      const entries = getSpouseEntries(person);
+      const seen = new Set(entries.map(e => e.person.id));
+
+      getChildren(person).forEach(child => {
+        const otherParentId = child.mother_id === person.id ? child.father_id : child.mother_id;
+        const otherParent = getPerson(otherParentId);
+        if (otherParent && !seen.has(otherParent.id)) {
+          seen.add(otherParent.id);
+          entries.push({ person: otherParent, status: "coparent" });
+        }
+      });
+
+      return entries;
+    }
+
+    function renderRelationBadge(status, vertical = false) {
+      const wrap = document.createElement("div");
+      wrap.className = vertical
+        ? "flex flex-col items-center justify-center py-1"
+        : "flex items-center justify-center px-1.5 py-0.5 shrink-0";
+
+      const line = vertical
+        ? `<div class="w-0.5 h-2 bg-slate-300"></div>`
+        : `<span class="hidden sm:block w-2.5 h-0.5 bg-slate-300"></span>`;
+
+      let badge = "";
+      if (status === "married" || !status) {
+        badge = `
+          <svg class="w-3.5 h-3.5 mx-0.5 fill-rose-400/90" title="Married" viewBox="0 0 24 24">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+          </svg>`;
+      } else {
+        const labels = {
+          sep: "sep.",
+          separated: "sep.",
+          div: "div.",
+          divorced: "div.",
+          wid: "wid.",
+          widowed: "wid.",
+          coparent: "co-parent",
+          partner: "partner"
+        };
+        const text = labels[status] || status;
+        badge = `<span class="px-1.5 py-0.5 mx-0.5 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-semibold text-slate-500 uppercase tracking-wide">${text}</span>`;
+      }
+
+      wrap.innerHTML = `${line}${badge}${line}`;
+      return wrap;
     }
 
     function getParents(person) {
@@ -445,21 +484,6 @@
       return PEOPLE.filter(p => p.mother_id === person.id || p.father_id === person.id);
     }
 
-    function getGrandchildren(person) {
-      const kids = getChildren(person);
-      const gkids = [];
-      const seen = new Set();
-      kids.forEach(k => {
-        getChildren(k).forEach(gk => {
-          if (!seen.has(gk.id)) {
-            seen.add(gk.id);
-            gkids.push(gk);
-          }
-        });
-      });
-      return gkids;
-    }
-
     // =========================================================
     // FORMATTING HELPERS
     // =========================================================
@@ -500,7 +524,6 @@
       return dateStr;
     }
 
-    // Deterministic soft avatar colors
     const AVATAR_PALETTES = [
       "bg-emerald-100 text-emerald-800",
       "bg-teal-100 text-teal-800",
@@ -516,15 +539,14 @@
       return AVATAR_PALETTES[sum % AVATAR_PALETTES.length];
     }
 
-  // =========================================================
-    // RENDER NODE CARD
+    // =========================================================
+    // RENDER NODE CARD (2-line names + bullseye shortcut)
     // =========================================================
     function createNodeCard(person, role = "default") {
       const isSubject = role === "subject";
       const isSibling = role === "sibling";
       const isSpouse = role === "spouse";
 
-      // Wrapper div so the bullseye button can sit cleanly in the bottom-right corner
       const wrapper = document.createElement("div");
       wrapper.className = "relative group " + (isSibling ? "shrink-0" : "");
 
@@ -547,7 +569,6 @@
 
       btn.className = cardClasses;
 
-      // Avatar
       const avatarHtml = person.photo_url
         ? `<img src="${person.photo_url}" alt="${fullName(person)}" class="w-10 h-10 rounded-full object-cover shrink-0 border border-slate-200" onerror="this.style.display='none'" />`
         : `<div class="w-10 h-10 rounded-full shrink-0 flex items-center justify-center text-xs font-bold ${isSubject ? "bg-forest text-white" : avatarPalette(person.id)}">${initials(person)}</div>`;
@@ -557,7 +578,7 @@
         role === "subject"
           ? `<span class="text-[10px] uppercase tracking-wider font-semibold text-forest">Subject</span>`
           : role === "spouse"
-          ? `<span class="text-[10px] uppercase tracking-wider font-medium text-slate-400">Spouse</span>`
+          ? `<span class="text-[10px] uppercase tracking-wider font-medium text-slate-400">Partner</span>`
           : role === "sibling"
           ? `<span class="text-[10px] uppercase tracking-wider font-medium text-slate-400">Sibling</span>`
           : "";
@@ -568,7 +589,7 @@
           ${roleTag}
           <div class="text-sm font-semibold text-slate-900 leading-tight break-words">
             <div>${person.first_name}</div>
-              ${person.last_name ? `<div class="text-slate-700 font-medium">${person.last_name}</div>` : ""}
+            ${person.last_name ? `<div class="text-slate-700 font-medium">${person.last_name}</div>` : ""}
           </div>
           <div class="text-xs text-slate-500 mt-0.5 truncate">${yearText || (person.occupation || "&nbsp;")}</div>
         </div>
@@ -576,7 +597,7 @@
 
       wrapper.appendChild(btn);
 
-      // Quick-center bullseye button in the bottom-right corner (hidden for current Subject)
+      // Quick-center bullseye button in bottom-right corner
       if (!isSubject) {
         const centerBtn = document.createElement("button");
         centerBtn.type = "button";
@@ -585,7 +606,7 @@
         centerBtn.className =
           "absolute bottom-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center text-slate-400 hover:text-forest hover:bg-sage transition cursor-pointer z-10";
         centerBtn.onclick = e => {
-          e.stopPropagation(); // Don't open the profile drawer
+          e.stopPropagation();
           centerOnPerson(person.id);
         };
         centerBtn.innerHTML = `
@@ -600,6 +621,7 @@
 
       return wrapper;
     }
+
     // =========================================================
     // RENDER HOURGLASS
     // =========================================================
@@ -616,9 +638,8 @@
       const grandparents = getGrandparents(subject);
       const parents = getParents(subject);
       const siblings = getSiblings(subject);
-      const spouses = getSpouses(subject);
+      const partners = getPartnerEntries(subject);
       const children = getChildren(subject);
-      const grandchildren = getGrandchildren(subject);
 
       // 1. GRANDPARENTS ROW
       if (grandparents.length > 0) {
@@ -661,15 +682,13 @@
         container.appendChild(vLine);
       }
 
-      // 3. MIDDLE ROW: SUBJECT + SPOUSE (+ FADED SIBLINGS)
+      // 3. MIDDLE ROW: SUBJECT + PARTNERS (+ FADED SIBLINGS)
       const middleWrap = document.createElement("div");
       middleWrap.className = "w-full flex flex-col lg:flex-row items-center justify-center gap-4 lg:gap-6";
 
-      // Split siblings left/right on desktop for balanced symmetry
       const leftSiblings = siblings.slice(0, Math.ceil(siblings.length / 2));
       const rightSiblings = siblings.slice(Math.ceil(siblings.length / 2));
 
-      // Desktop left siblings
       if (leftSiblings.length > 0) {
         const leftBox = document.createElement("div");
         leftBox.className = "hidden lg:flex items-center gap-2.5";
@@ -680,30 +699,19 @@
         middleWrap.appendChild(leftBox);
       }
 
-      // Core Couple Band (Subject + Spouse)
       const coupleBand = document.createElement("div");
       coupleBand.className =
-        "flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-0 bg-sage/40 border border-sage-border/60 rounded-3xl p-2.5 sm:p-3";
+        "flex flex-col sm:flex-row flex-wrap items-center justify-center gap-2 sm:gap-0 bg-sage/40 border border-sage-border/60 rounded-3xl p-2.5 sm:p-3";
 
       coupleBand.appendChild(createNodeCard(subject, "subject"));
 
-      spouses.forEach(sp => {
-        const marriageConnector = document.createElement("div");
-        marriageConnector.className = "flex items-center justify-center text-rose-400 px-2 py-0.5";
-        marriageConnector.innerHTML = `
-          <span class="hidden sm:block w-3 h-0.5 bg-slate-300"></span>
-          <svg class="w-4 h-4 mx-1 fill-rose-400/90" viewBox="0 0 24 24">
-            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-          </svg>
-          <span class="hidden sm:block w-3 h-0.5 bg-slate-300"></span>
-        `;
-        coupleBand.appendChild(marriageConnector);
-        coupleBand.appendChild(createNodeCard(sp, "spouse"));
+      partners.forEach(entry => {
+        coupleBand.appendChild(renderRelationBadge(entry.status, false));
+        coupleBand.appendChild(createNodeCard(entry.person, "spouse"));
       });
 
       middleWrap.appendChild(coupleBand);
 
-      // Desktop right siblings
       if (rightSiblings.length > 0) {
         const rightBox = document.createElement("div");
         rightBox.className = "hidden lg:flex items-center gap-2.5";
@@ -734,7 +742,7 @@
         container.appendChild(mobSibWrap);
       }
 
-      // 4 & 5. CHILDREN + SPOUSES + GRANDCHILDREN (Horizontally scrolling vertical columns)
+      // 4 & 5. CHILDREN + PARTNERS + GRANDCHILDREN (Horizontally scrolling vertical columns)
       if (children.length > 0) {
         const vLine = document.createElement("div");
         vLine.className = "connector-v h-8";
@@ -745,7 +753,6 @@
         cLabel.textContent = children.length > 1 ? "Children & Families" : "Child & Family";
         container.appendChild(cLabel);
 
-        // Horizontal scroll wrapper
         const scrollWrap = document.createElement("div");
         scrollWrap.className = "w-full overflow-x-auto no-scrollbar pb-4 px-2";
 
@@ -753,43 +760,29 @@
         branchesRow.className = "flex flex-nowrap items-start gap-4 w-max mx-auto px-2";
 
         children.forEach(child => {
-          const childSpouses = getSpouses(child);
+          const childPartners = getPartnerEntries(child);
           const childKids = getChildren(child).slice().sort((a, b) => {
             if (!a.birth_date && !b.birth_date) return 0;
-            if (!a.birth_date) return 1; // push unknown birthdates to the bottom
+            if (!a.birth_date) return 1;
             if (!b.birth_date) return -1;
-            return a.birth_date.localeCompare(b.birth_date); // oldest first
+            return a.birth_date.localeCompare(b.birth_date);
           });
 
-          // Each child gets a vertical column/box
           const branch = document.createElement("div");
           branch.className =
             "w-[220px] shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-white/70 border border-slate-200/80 shadow-xs";
 
-          // Direct Child at top of column
           const childCard = createNodeCard(child, "descendant");
           childCard.classList.add("w-full");
           branch.appendChild(childCard);
 
-          // Spouse(s) stacked directly below
-          childSpouses.forEach(sp => {
-            const heart = document.createElement("div");
-            heart.className = "flex flex-col items-center justify-center py-1";
-            heart.innerHTML = `
-              <div class="w-0.5 h-2 bg-slate-300"></div>
-              <svg class="w-3.5 h-3.5 my-0.5 fill-rose-400/85" viewBox="0 0 24 24">
-                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-              </svg>
-              <div class="w-0.5 h-2 bg-slate-300"></div>
-            `;
-            branch.appendChild(heart);
-
-            const spCard = createNodeCard(sp, "spouse");
+          childPartners.forEach(entry => {
+            branch.appendChild(renderRelationBadge(entry.status, true));
+            const spCard = createNodeCard(entry.person, "spouse");
             spCard.classList.add("w-full");
             branch.appendChild(spCard);
           });
 
-          // Grandchildren stacked below by age (oldest first)
           if (childKids.length > 0) {
             const branchVLine = document.createElement("div");
             branchVLine.className = "connector-v h-5";
@@ -816,8 +809,8 @@
         scrollWrap.appendChild(branchesRow);
         container.appendChild(scrollWrap);
       }
-}
-      
+    }
+
     // =========================================================
     // PROFILE DRAWER
     // =========================================================
@@ -841,7 +834,7 @@
       activeDrawerPersonId = person.id;
 
       const parents = getParents(person);
-      const spouses = getSpouses(person);
+      const partners = getPartnerEntries(person);
       const siblings = getSiblings(person);
       const children = getChildren(person);
 
@@ -872,7 +865,6 @@
           </button>
         </div>
 
-        <!-- Life details -->
         <div class="mt-6 grid grid-cols-1 gap-3 text-sm">
           ${(person.birth_date || person.birth_place) ? `
             <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
@@ -906,7 +898,6 @@
           ` : ""}
         </div>
 
-        <!-- Relationships -->
         <div class="mt-6 space-y-4">
           ${parents.length ? `
             <div>
@@ -914,10 +905,10 @@
               <div class="flex flex-wrap gap-2">${parents.map(p => relationChip(p)).join("")}</div>
             </div>
           ` : ""}
-          ${spouses.length ? `
+          ${partners.length ? `
             <div>
-              <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-2">Spouse</div>
-              <div class="flex flex-wrap gap-2">${spouses.map(p => relationChip(p)).join("")}</div>
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-2">Partners</div>
+              <div class="flex flex-wrap gap-2">${partners.map(e => relationChip(e.person, e.status === "married" ? "" : e.status)).join("")}</div>
             </div>
           ` : ""}
           ${siblings.length ? `
@@ -953,7 +944,6 @@
             Center Hourglass on ${person.first_name}
           </button>`;
 
-      // Show backdrop & slide drawer in
       const backdrop = document.getElementById("drawer-backdrop");
       const drawer = document.getElementById("profile-drawer");
       backdrop.classList.remove("hidden");
@@ -977,7 +967,6 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    // Backdrop click closes drawer
     document.getElementById("drawer-backdrop").addEventListener("click", closeProfileDrawer);
 
     // =========================================================
@@ -1035,14 +1024,12 @@
       }
     });
 
-    // Reset button
     document.getElementById("reset-btn").addEventListener("click", () => {
       if (PEOPLE.length === 0) return;
       renderHourglass(peopleById["p01"] ? "p01" : PEOPLE[0].id);
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
 
-    // Refresh & Retry buttons
     document.getElementById("refresh-btn").addEventListener("click", () => loadFamilyData(true));
     document.getElementById("retry-btn").addEventListener("click", () => loadFamilyData(true));
 
@@ -1082,6 +1069,7 @@
       const entered = passwordInput.value;
       const hash = await sha256(entered);
       const isValid = hash === PASSWORD_SHA256.trim().toLowerCase();
+
       if (isValid) {
         localStorage.setItem("familyTreeUnlocked", "true");
         loginError.classList.add("hidden");
@@ -1092,7 +1080,6 @@
       }
     });
 
-    // Check localStorage on load
     if (localStorage.getItem("familyTreeUnlocked") === "true") {
       unlockApp();
     }
