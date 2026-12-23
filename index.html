@@ -270,7 +270,7 @@
       "https://docs.google.com/spreadsheets/d/e/2PACX-1vR5u9QtM6Yf45huvfqvtlqo-e_lSoD8DSFxCBrXRdCVPesqBOmNoEQWTAVKZQg7tVzBLGSRfoR3TqsF/pub?gid=0&single=true&output=csv";
 
     // PASTE YOUR 64-CHARACTER SHA-256 PASSWORD HASH HERE:
-    const PASSWORD_SHA256 = "23f5839dd6ed94ed644e4071f46c66b12328592fe0ae4b4bfce68839404e4cad";
+    const PASSWORD_SHA256 = "REPLACE_WITH_YOUR_SHA256_HASH";
 
     let PEOPLE = [];
     let peopleById = {};
@@ -365,10 +365,17 @@
     }
 
     // =========================================================
-    // RELATIONSHIP HELPERS (supports :sep, :div, :wid, :partner & auto co-parents)
+    // RELATIONSHIP HELPERS
     // =========================================================
     function getPerson(id) {
       return id ? peopleById[id.trim()] || null : null;
+    }
+
+    function compareByAge(a, b) {
+      if (!a.birth_date && !b.birth_date) return 0;
+      if (!a.birth_date) return 1;
+      if (!b.birth_date) return -1;
+      return a.birth_date.localeCompare(b.birth_date);
     }
 
     function getSpouseEntries(person) {
@@ -469,15 +476,43 @@
       return gps;
     }
 
-    function getSiblings(person) {
+    // Returns full, half, AND step-siblings: [{ person, type: "sibling" | "stepsibling" }]
+    function getSiblingEntries(person) {
       if (!person) return [];
-      if (!person.mother_id && !person.father_id) return [];
-      return PEOPLE.filter(p => {
-        if (p.id === person.id) return false;
-        const shareMother = person.mother_id && p.mother_id === person.mother_id;
-        const shareFather = person.father_id && p.father_id === person.father_id;
-        return shareMother || shareFather;
+      const result = [];
+      const seen = new Set([person.id]);
+
+      // 1. Biological / shared-parent siblings
+      if (person.mother_id || person.father_id) {
+        PEOPLE.forEach(p => {
+          if (seen.has(p.id)) return;
+          const shareMother = person.mother_id && p.mother_id === person.mother_id;
+          const shareFather = person.father_id && p.father_id === person.father_id;
+          if (shareMother || shareFather) {
+            seen.add(p.id);
+            result.push({ person: p, type: "sibling" });
+          }
+        });
+      }
+
+      // 2. Step-siblings (children of a parent's partner who don't share a bio parent)
+      getParents(person).forEach(parent => {
+        getPartnerEntries(parent).forEach(entry => {
+          const stepParent = entry.person;
+          getChildren(stepParent).forEach(stepChild => {
+            if (!seen.has(stepChild.id)) {
+              seen.add(stepChild.id);
+              result.push({ person: stepChild, type: "stepsibling" });
+            }
+          });
+        });
       });
+
+      return result;
+    }
+
+    function getSiblings(person) {
+      return getSiblingEntries(person).map(e => e.person);
     }
 
     function getChildren(person) {
@@ -579,6 +614,8 @@
           ? `<span class="text-[10px] uppercase tracking-wider font-medium text-slate-400">Partner</span>`
           : role === "sibling"
           ? `<span class="text-[10px] uppercase tracking-wider font-medium text-slate-400">Sibling</span>`
+          : role === "stepsibling"
+          ? `<span class="text-[10px] uppercase tracking-wider font-medium text-amber-600/80">Step</span>`
           : "";
 
       btn.innerHTML = `
@@ -595,7 +632,6 @@
 
       wrapper.appendChild(btn);
 
-      // Quick-center bullseye button in bottom-right corner
       if (!isSubject) {
         const centerBtn = document.createElement("button");
         centerBtn.type = "button";
@@ -635,7 +671,7 @@
 
       const grandparents = getGrandparents(subject);
       const parents = getParents(subject);
-      const siblings = getSiblings(subject);
+      const siblingEntries = getSiblingEntries(subject);
       const partners = getPartnerEntries(subject);
       const children = getChildren(subject);
 
@@ -688,76 +724,146 @@
         container.appendChild(vLine);
       }
 
-      // 3. MIDDLE ROW: SUBJECT + SIBLINGS (Horizontally scrolling vertical columns with stacked partners)
+      // 3. MIDDLE ROW: SUBJECT (+ side-by-side partners & kids when 2+) & AGE-SORTED SIBLINGS / STEP-SIBLINGS
       const middleScrollWrap = document.createElement("div");
       middleScrollWrap.className = "w-full overflow-x-auto no-scrollbar py-1 px-2";
 
       const middleRow = document.createElement("div");
       middleRow.className = "flex flex-nowrap items-start gap-4 w-max mx-auto px-2";
 
-      // Sort siblings by birth date (oldest first) and split relative to Subject
-      const compareByAge = (a, b) => {
-        if (!a.birth_date && !b.birth_date) return 0;
-        if (!a.birth_date) return 1; // unknown birthdates go to the end
-        if (!b.birth_date) return -1;
-        return a.birth_date.localeCompare(b.birth_date);
-      };
-
+      // Sort siblings + step-siblings by age relative to Subject
       const leftSiblings = [];
       const rightSiblings = [];
-
-      siblings.forEach(sib => {
-        if (subject.birth_date && sib.birth_date && sib.birth_date < subject.birth_date) {
-          leftSiblings.push(sib);
+      siblingEntries.forEach(entry => {
+        if (subject.birth_date && entry.person.birth_date && entry.person.birth_date < subject.birth_date) {
+          leftSiblings.push(entry);
         } else {
-          rightSiblings.push(sib);
+          rightSiblings.push(entry);
         }
       });
+      leftSiblings.sort((a, b) => compareByAge(a.person, b.person));
+      rightSiblings.sort((a, b) => compareByAge(a.person, b.person));
 
-      leftSiblings.sort(compareByAge);
-      rightSiblings.sort(compareByAge);
-
-      function buildSiblingColumn(sib) {
+      function buildSiblingColumn(entry) {
         const col = document.createElement("div");
         col.className =
           "sibling-branch w-[205px] shrink-0 flex flex-col items-center p-3 rounded-3xl bg-white/60 border border-slate-200/80 shadow-xs";
 
-        col.appendChild(createNodeCard(sib, "sibling"));
+        col.appendChild(createNodeCard(entry.person, entry.type));
 
-        const sibPartners = getPartnerEntries(sib);
-        sibPartners.forEach(entry => {
-          col.appendChild(renderRelationBadge(entry.status, true));
-          col.appendChild(createNodeCard(entry.person, "spouse"));
+        const sibPartners = getPartnerEntries(entry.person);
+        sibPartners.forEach(pEntry => {
+          col.appendChild(renderRelationBadge(pEntry.status, true));
+          col.appendChild(createNodeCard(pEntry.person, "spouse"));
         });
 
         return col;
       }
 
-      // Left siblings
-      leftSiblings.forEach(s => middleRow.appendChild(buildSiblingColumn(s)));
+      // Left (older) siblings
+      leftSiblings.forEach(e => middleRow.appendChild(buildSiblingColumn(e)));
 
-      // Subject column (highlighted, partners stacked directly below)
+      // Determine if Subject has multiple partners → use side-by-side partner columns with each partner's kids underneath
+      const useMultiPartnerLayout = partners.length > 1;
+
       const subjectCol = document.createElement("div");
-      subjectCol.className =
-        "w-[225px] shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-sage/45 border border-sage-border shadow-sm";
+      subjectCol.className = useMultiPartnerLayout
+        ? "shrink-0 flex flex-col items-center p-4 rounded-3xl bg-sage/45 border border-sage-border shadow-sm"
+        : "w-[225px] shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-sage/45 border border-sage-border shadow-sm";
 
-      subjectCol.appendChild(createNodeCard(subject, "subject"));
+      // Subject card at top
+      const subjectCardWrap = document.createElement("div");
+      subjectCardWrap.className = useMultiPartnerLayout ? "w-[215px]" : "w-full";
+      subjectCardWrap.appendChild(createNodeCard(subject, "subject"));
+      subjectCol.appendChild(subjectCardWrap);
 
-      partners.forEach(entry => {
-        subjectCol.appendChild(renderRelationBadge(entry.status, true));
-        subjectCol.appendChild(createNodeCard(entry.person, "spouse"));
-      });
+      if (useMultiPartnerLayout) {
+        // Side-by-side partner columns directly under Subject, with each partner's shared children underneath
+        const vLine = document.createElement("div");
+        vLine.className = "connector-v h-4";
+        subjectCol.appendChild(vLine);
+
+        const partnersRow = document.createElement("div");
+        partnersRow.className = "flex flex-nowrap items-start gap-3";
+
+        const assignedChildIds = new Set();
+
+        partners.forEach(pEntry => {
+          const pCol = document.createElement("div");
+          pCol.className =
+            "w-[205px] shrink-0 flex flex-col items-center p-3 rounded-2xl bg-white/60 border border-sage-border/70";
+
+          pCol.appendChild(renderRelationBadge(pEntry.status, true));
+          pCol.appendChild(createNodeCard(pEntry.person, "spouse"));
+
+          const sharedKids = children
+            .filter(k => k.mother_id === pEntry.person.id || k.father_id === pEntry.person.id)
+            .sort(compareByAge);
+
+          if (sharedKids.length > 0) {
+            const kLine = document.createElement("div");
+            kLine.className = "connector-v h-4";
+            pCol.appendChild(kLine);
+
+            const kLabel = document.createElement("div");
+            kLabel.className = "text-[10px] font-semibold uppercase tracking-widest text-slate-400 mb-1.5";
+            kLabel.textContent = sharedKids.length > 1 ? "Children" : "Child";
+            pCol.appendChild(kLabel);
+
+            const kCol = document.createElement("div");
+            kCol.className = "w-full flex flex-col gap-2";
+            sharedKids.forEach(k => {
+              assignedChildIds.add(k.id);
+              kCol.appendChild(createNodeCard(k, "descendant"));
+            });
+            pCol.appendChild(kCol);
+          }
+
+          partnersRow.appendChild(pCol);
+        });
+
+        subjectCol.appendChild(partnersRow);
+
+        // Any children without a second listed parent
+        const soloKids = children.filter(k => !assignedChildIds.has(k.id)).sort(compareByAge);
+        if (soloKids.length > 0) {
+          const sLine = document.createElement("div");
+          sLine.className = "connector-v h-4";
+          subjectCol.appendChild(sLine);
+
+          const sLabel = document.createElement("div");
+          sLabel.className = "text-[10px] font-semibold uppercase tracking-widest text-slate-400 mb-1.5";
+          sLabel.textContent = soloKids.length > 1 ? "Other Children" : "Other Child";
+          subjectCol.appendChild(sLabel);
+
+          const sRow = document.createElement("div");
+          sRow.className = "flex flex-wrap justify-center gap-2";
+          soloKids.forEach(k => {
+            const kw = document.createElement("div");
+            kw.className = "w-[195px]";
+            kw.appendChild(createNodeCard(k, "descendant"));
+            sRow.appendChild(kw);
+          });
+          subjectCol.appendChild(sRow);
+        }
+      } else {
+        // Single partner stacked cleanly underneath Subject
+        partners.forEach(entry => {
+          subjectCol.appendChild(renderRelationBadge(entry.status, true));
+          subjectCol.appendChild(createNodeCard(entry.person, "spouse"));
+        });
+      }
 
       middleRow.appendChild(subjectCol);
 
-      // Right siblings
-      rightSiblings.forEach(s => middleRow.appendChild(buildSiblingColumn(s)));
+      // Right (younger) siblings
+      rightSiblings.forEach(e => middleRow.appendChild(buildSiblingColumn(e)));
 
       middleScrollWrap.appendChild(middleRow);
       container.appendChild(middleScrollWrap);
 
-      // 4 & 5. CHILDREN + PARTNERS + GRANDCHILDREN (Horizontally scrolling vertical columns)
-      if (children.length > 0) {
+      // 4 & 5. CHILDREN + PARTNERS + GRANDCHILDREN (only shown here when using single-partner layout)
+      if (!useMultiPartnerLayout && children.length > 0) {
         const vLine = document.createElement("div");
         vLine.className = "connector-v h-8";
         container.appendChild(vLine);
@@ -775,12 +881,7 @@
 
         children.forEach(child => {
           const childPartners = getPartnerEntries(child);
-          const childKids = getChildren(child).slice().sort((a, b) => {
-            if (!a.birth_date && !b.birth_date) return 0;
-            if (!a.birth_date) return 1;
-            if (!b.birth_date) return -1;
-            return a.birth_date.localeCompare(b.birth_date);
-          });
+          const childKids = getChildren(child).slice().sort(compareByAge);
 
           const branch = document.createElement("div");
           branch.className =
@@ -841,7 +942,7 @@
 
       const parents = getParents(person);
       const partners = getPartnerEntries(person);
-      const siblings = getSiblings(person);
+      const siblingEntries = getSiblingEntries(person);
       const children = getChildren(person);
 
       const content = document.getElementById("drawer-content");
@@ -917,10 +1018,10 @@
               <div class="flex flex-wrap gap-2">${partners.map(e => relationChip(e.person, e.status === "married" ? "" : e.status)).join("")}</div>
             </div>
           ` : ""}
-          ${siblings.length ? `
+          ${siblingEntries.length ? `
             <div>
               <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-2">Siblings</div>
-              <div class="flex flex-wrap gap-2">${siblings.map(p => relationChip(p)).join("")}</div>
+              <div class="flex flex-wrap gap-2">${siblingEntries.map(e => relationChip(e.person, e.type === "stepsibling" ? "step" : "")).join("")}</div>
             </div>
           ` : ""}
           ${children.length ? `
