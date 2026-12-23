@@ -616,6 +616,8 @@
           ? `<span class="text-[10px] uppercase tracking-wider font-medium text-slate-400">Sibling</span>`
           : role === "stepsibling"
           ? `<span class="text-[10px] uppercase tracking-wider font-medium text-amber-600/80">Step</span>`
+          : role === "stepparent"
+          ? `<span class="text-[10px] uppercase tracking-wider font-medium text-amber-600/80">Step-parent</span>`
           : "";
 
       btn.innerHTML = `
@@ -697,27 +699,60 @@
         container.appendChild(vLine);
       }
 
-      // 2. PARENTS ROW
+      // 2. PARENTS + STEP-PARENTS ROW
       if (parents.length > 0) {
         const pLabel = document.createElement("div");
         pLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2";
         pLabel.textContent = parents.length > 1 ? "Parents" : "Parent";
         container.appendChild(pLabel);
 
+        const parentIds = new Set(parents.map(p => p.id));
+
+        const pScrollWrap = document.createElement("div");
+        pScrollWrap.className = "w-full overflow-x-auto no-scrollbar px-2";
+
         const pRow = document.createElement("div");
-        pRow.className = "flex flex-wrap justify-center items-center gap-3";
+        pRow.className = "flex flex-nowrap justify-center items-center gap-2 sm:gap-3 w-max mx-auto px-2";
+
         parents.forEach((parent, idx) => {
+          // Find any partner of this parent who isn't the other listed parent
+          const stepPartners = getPartnerEntries(parent).filter(e => !parentIds.has(e.person.id));
+
+          // Left parent's step-partners sit to the FAR LEFT; right parent's sit to the FAR RIGHT
+          if (idx === 0) {
+            stepPartners.forEach(entry => {
+              const spWrap = document.createElement("div");
+              spWrap.className = "sibling-branch w-[175px] shrink-0";
+              spWrap.appendChild(createNodeCard(entry.person, "stepparent"));
+              pRow.appendChild(spWrap);
+              pRow.appendChild(renderRelationBadge(entry.status, false));
+            });
+          }
+
+          // The biological/listed parent (full opacity)
           const wrap = document.createElement("div");
-          wrap.className = "w-[185px]";
+          wrap.className = "w-[185px] shrink-0";
           wrap.appendChild(createNodeCard(parent, "ancestor"));
           pRow.appendChild(wrap);
+
           if (idx === 0 && parents.length === 2) {
-            const plus = document.createElement("div");
-            plus.className = "hidden sm:flex items-center justify-center w-6 h-0.5 bg-slate-300";
-            pRow.appendChild(plus);
+            // Connector between the two listed parents
+            const connector = document.createElement("div");
+            connector.className = "hidden sm:flex items-center justify-center w-6 h-0.5 bg-slate-300 shrink-0";
+            pRow.appendChild(connector);
+          } else if (idx > 0 || parents.length === 1) {
+            stepPartners.forEach(entry => {
+              pRow.appendChild(renderRelationBadge(entry.status, false));
+              const spWrap = document.createElement("div");
+              spWrap.className = "sibling-branch w-[175px] shrink-0";
+              spWrap.appendChild(createNodeCard(entry.person, "stepparent"));
+              pRow.appendChild(spWrap);
+            });
           }
         });
-        container.appendChild(pRow);
+
+        pScrollWrap.appendChild(pRow);
+        container.appendChild(pScrollWrap);
 
         const vLine = document.createElement("div");
         vLine.className = "connector-v h-8";
