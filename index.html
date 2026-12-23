@@ -731,7 +731,7 @@
         container.appendChild(mobSibWrap);
       }
 
-      // 4 & 5. CHILDREN + SPOUSES + GRANDCHILDREN (Grouped by Family Branch)
+      // 4 & 5. CHILDREN + SPOUSES + GRANDCHILDREN (Horizontally scrolling vertical columns)
       if (children.length > 0) {
         const vLine = document.createElement("div");
         vLine.className = "connector-v h-8";
@@ -742,45 +742,54 @@
         cLabel.textContent = children.length > 1 ? "Children & Families" : "Child & Family";
         container.appendChild(cLabel);
 
+        // Horizontal scroll wrapper
+        const scrollWrap = document.createElement("div");
+        scrollWrap.className = "w-full overflow-x-auto no-scrollbar pb-4 px-2";
+
         const branchesRow = document.createElement("div");
-        branchesRow.className = "w-full flex flex-wrap justify-center items-start gap-4 sm:gap-6";
+        branchesRow.className = "flex flex-nowrap items-start gap-4 w-max mx-auto px-2";
 
         children.forEach(child => {
           const childSpouses = getSpouses(child);
-          const childKids = getChildren(child); // Grandchildren from this specific child
-          const hasBranchExtras = childSpouses.length > 0 || childKids.length > 0;
-
-          // Each child gets their own vertical branch container
-          const branch = document.createElement("div");
-          branch.className = hasBranchExtras
-            ? "flex flex-col items-center p-3 sm:p-4 rounded-3xl bg-white/60 border border-slate-200/80 shadow-xs"
-            : "flex flex-col items-center";
-
-          // Couple row: Child + Spouse(s)
-          const coupleRow = document.createElement("div");
-          coupleRow.className = "flex flex-wrap sm:flex-nowrap items-center justify-center gap-2 sm:gap-0";
-          coupleRow.appendChild(createNodeCard(child, "descendant"));
-
-          childSpouses.forEach(sp => {
-            const heart = document.createElement("div");
-            heart.className = "flex items-center justify-center px-1.5 py-0.5";
-            heart.innerHTML = `
-              <span class="hidden sm:block w-2.5 h-0.5 bg-slate-300"></span>
-              <svg class="w-3.5 h-3.5 mx-0.5 fill-rose-400/80" viewBox="0 0 24 24">
-                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-              </svg>
-              <span class="hidden sm:block w-2.5 h-0.5 bg-slate-300"></span>
-            `;
-            coupleRow.appendChild(heart);
-            coupleRow.appendChild(createNodeCard(sp, "spouse"));
+          const childKids = getChildren(child).slice().sort((a, b) => {
+            if (!a.birth_date && !b.birth_date) return 0;
+            if (!a.birth_date) return 1; // push unknown birthdates to the bottom
+            if (!b.birth_date) return -1;
+            return a.birth_date.localeCompare(b.birth_date); // oldest first
           });
 
-          branch.appendChild(coupleRow);
+          // Each child gets a vertical column/box
+          const branch = document.createElement("div");
+          branch.className =
+            "w-[220px] shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-white/70 border border-slate-200/80 shadow-xs";
 
-          // Grandchildren belonging to this specific child
+          // Direct Child at top of column
+          const childCard = createNodeCard(child, "descendant");
+          childCard.classList.add("w-full");
+          branch.appendChild(childCard);
+
+          // Spouse(s) stacked directly below
+          childSpouses.forEach(sp => {
+            const heart = document.createElement("div");
+            heart.className = "flex flex-col items-center justify-center py-1";
+            heart.innerHTML = `
+              <div class="w-0.5 h-2 bg-slate-300"></div>
+              <svg class="w-3.5 h-3.5 my-0.5 fill-rose-400/85" viewBox="0 0 24 24">
+                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+              </svg>
+              <div class="w-0.5 h-2 bg-slate-300"></div>
+            `;
+            branch.appendChild(heart);
+
+            const spCard = createNodeCard(sp, "spouse");
+            spCard.classList.add("w-full");
+            branch.appendChild(spCard);
+          });
+
+          // Grandchildren stacked below by age (oldest first)
           if (childKids.length > 0) {
             const branchVLine = document.createElement("div");
-            branchVLine.className = "connector-v h-6";
+            branchVLine.className = "connector-v h-5";
             branch.appendChild(branchVLine);
 
             const kidsLabel = document.createElement("div");
@@ -788,16 +797,21 @@
             kidsLabel.textContent = childKids.length > 1 ? "Grandchildren" : "Grandchild";
             branch.appendChild(kidsLabel);
 
-            const kidsRow = document.createElement("div");
-            kidsRow.className = "flex flex-wrap justify-center gap-2.5";
-            childKids.forEach(gk => kidsRow.appendChild(createNodeCard(gk, "descendant")));
-            branch.appendChild(kidsRow);
+            const kidsCol = document.createElement("div");
+            kidsCol.className = "w-full flex flex-col gap-2";
+            childKids.forEach(gk => {
+              const gkCard = createNodeCard(gk, "descendant");
+              gkCard.classList.add("w-full");
+              kidsCol.appendChild(gkCard);
+            });
+            branch.appendChild(kidsCol);
           }
 
           branchesRow.appendChild(branch);
         });
 
-        container.appendChild(branchesRow);
+        scrollWrap.appendChild(branchesRow);
+        container.appendChild(scrollWrap);
       }
 }
       
