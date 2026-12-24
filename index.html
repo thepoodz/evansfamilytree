@@ -845,6 +845,12 @@ function getGreatGrandparents(person) {
         container.appendChild(vLine);
       }
 
+      // Row Header for the main row
+      const mLabel = document.createElement("div");
+      mLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2";
+      mLabel.textContent = siblingEntries.length > 0 ? "Subject & Siblings" : "Subject";
+      container.appendChild(mLabel);
+      
       // 3. MIDDLE ROW: Subject locked dead-center in 3-column axis-grid; siblings sorted oldest→youngest
       const mGrid = document.createElement("div");
       mGrid.className = "axis-grid items-start";
