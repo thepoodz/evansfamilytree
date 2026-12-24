@@ -943,6 +943,9 @@
     // =========================================================
     // DYNAMIC MULTI-BRANCH SVG CONNECTOR LINES (Unscaled coords)
     // =========================================================
+   // =========================================================
+    // DYNAMIC MULTI-BRANCH SVG CONNECTOR LINES (Unscaled coords)
+    // =========================================================
     function drawConnectorLines() {
       const container = document.getElementById("hourglass-container");
       if (!container) return;
@@ -987,6 +990,17 @@
         svg.appendChild(path);
       };
 
+      // Assign a distinct horizontal lane to each cousin/nibling parent so lines don't overlap
+      const parentLaneMap = new Map();
+      const assignLane = (band, pid) => {
+        if (!parentLaneMap.has(band)) parentLaneMap.set(band, new Map());
+        const bandMap = parentLaneMap.get(band);
+        if (!bandMap.has(pid)) {
+          bandMap.set(pid, bandMap.size);
+        }
+        return bandMap.get(pid);
+      };
+
       const visibleCards = container.querySelectorAll("[data-person-id]");
       visibleCards.forEach(cardEl => {
         const childId = cardEl.getAttribute("data-person-id");
@@ -1025,7 +1039,9 @@
             if (lineType === "step") {
               turnY = hBottom + 16;
             } else if (childRole === "nibling" || childRole === "cousin") {
-              turnY = hBottom + 24;
+              // Stagger each aunt/uncle or sibling's horizontal bar by 10px
+              const laneIndex = assignLane(band, pid);
+              turnY = hBottom + 18 + (laneIndex * 10);
             } else {
               turnY = hBottom + 32;
             }
