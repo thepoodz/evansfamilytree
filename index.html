@@ -1017,7 +1017,7 @@
       let prevRightEdge = -Infinity;
       rightSide.forEach(item => {
         let desiredCenter = item.targetCenterX;
-        if (item.role !== "ancestor") {
+        if (item.role !== "auntuncle") {
           const minCenter = prevRightEdge + GAP + item.width / 2;
           if (desiredCenter < minCenter) desiredCenter = minCenter;
         }
@@ -1033,7 +1033,7 @@
       let prevLeftEdge = Infinity;
       leftSide.forEach(item => {
         let desiredCenter = item.targetCenterX;
-        if (item.role !== "ancestor") {
+        if (item.role !== "auntuncle") {
           const maxCenter = prevLeftEdge - GAP - item.width / 2;
           if (desiredCenter > maxCenter) desiredCenter = maxCenter;
         }
