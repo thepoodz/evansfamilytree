@@ -484,6 +484,21 @@
       return gps;
     }
 
+function getGreatGrandparents(person) {
+      const gps = getGrandparents(person);
+      const ggps = [];
+      const seen = new Set();
+      gps.forEach(gp => {
+        getParents(gp).forEach(ggp => {
+          if (!seen.has(ggp.id)) {
+            seen.add(ggp.id);
+            ggps.push(ggp);
+          }
+        });
+      });
+      return ggps;
+    }
+    
     function getSiblingEntries(person) {
       if (!person) return [];
       const result = [];
