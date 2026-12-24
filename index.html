@@ -172,24 +172,24 @@
   <div id="app" class="hidden flex-col min-h-screen">
 
     <!-- Sticky Header -->
-    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+    <header class="sticky top-0 z-30 bg-forest text-white border-b border-forest-hover shadow-sm">
       <div class="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2.5 sm:gap-3">
         <!-- Brand -->
         <div class="flex items-center gap-2 shrink-0">
-          <div class="w-9 h-9 rounded-xl bg-forest text-white flex items-center justify-center shrink-0 shadow-sm">
+          <div class="w-9 h-9 rounded-xl bg-white/15 text-white border border-white/20 flex items-center justify-center shrink-0 shadow-sm">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-6m0 0l-4-4m4 4l4-4M12 15V3m0 0L8 7m4-4l4 4" />
             </svg>
           </div>
           <div class="hidden min-[400px]:block min-w-0">
-            <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate leading-tight">Evans &amp; Findlay</h1>
-            <p id="header-count" class="text-[11px] text-slate-500 truncate leading-tight">Loading...</p>
+            <h1 class="text-sm sm:text-base font-bold text-white truncate leading-tight">Evans &amp; Findlay</h1>
+            <p id="header-count" class="text-[11px] text-white/75 truncate leading-tight">Loading...</p>
           </div>
         </div>
 
         <!-- Always-Visible Search Bar (Mobile + Desktop) -->
-        <div class="relative flex-1 max-w-[260px] sm:max-w-[240px] sm:ml-auto">
-          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <div class="relative flex-1 max-w-[260px] sm:max-w-[240px] sm:ml-auto group">
+          <svg class="w-4 h-4 text-white/70 group-focus-within:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
           <input
@@ -197,9 +197,9 @@
             type="text"
             placeholder="Jump to person..."
             autocomplete="off"
-            class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl bg-slate-100 hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/20 transition"
+            class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl bg-white/15 hover:bg-white/20 focus:bg-white text-white focus:text-slate-900 placeholder-white/70 focus:placeholder-slate-400 border border-white/15 focus:border-white focus:outline-none focus:ring-2 focus:ring-white/30 transition"
           />
-          <div id="search-results" class="hidden absolute right-0 sm:left-0 mt-1.5 w-64 sm:w-full max-h-72 overflow-y-auto bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-40"></div>
+          <div id="search-results" class="hidden absolute right-0 sm:left-0 mt-1.5 w-64 sm:w-full max-h-72 overflow-y-auto bg-white text-slate-900 rounded-2xl shadow-xl border border-slate-200 py-1.5 z-40"></div>
         </div>
 
         <!-- Desktop Controls (Hidden on mobile) -->
@@ -208,17 +208,17 @@
             id="width-select"
             title="Tree width level"
             aria-label="Tree width level"
-            class="py-2 pl-2.5 pr-6 text-xs font-medium rounded-xl bg-slate-100 hover:bg-slate-200/70 text-slate-700 border border-transparent focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/20 transition cursor-pointer"
+            class="py-2 pl-2.5 pr-6 text-xs font-medium rounded-xl bg-white/15 hover:bg-white/20 text-white border border-white/20 focus:border-white focus:outline-none focus:ring-2 focus:ring-white/30 transition cursor-pointer"
           >
-            <option value="0">Width: Core (0)</option>
-            <option value="1">Width: Extended (1)</option>
+            <option value="0" class="text-slate-900 bg-white">Width: Core (0)</option>
+            <option value="1" class="text-slate-900 bg-white">Width: Extended (1)</option>
           </select>
 
           <button
             id="reset-btn"
             title="Re-center on current subject"
             aria-label="Re-center on current subject"
-            class="p-2 rounded-xl text-forest bg-sage hover:bg-sage-border/70 transition flex items-center justify-center shrink-0 cursor-pointer"
+            class="p-2 rounded-xl text-white bg-white/15 hover:bg-white/25 border border-white/15 transition flex items-center justify-center shrink-0 cursor-pointer"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
@@ -228,7 +228,7 @@
           <button
             id="refresh-btn"
             title="Refresh data from Google Sheets"
-            class="p-2 rounded-xl text-slate-500 hover:text-forest hover:bg-sage/60 transition shrink-0 cursor-pointer"
+            class="p-2 rounded-xl text-white/85 hover:text-white hover:bg-white/15 transition shrink-0 cursor-pointer"
           >
             <svg id="refresh-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -238,7 +238,7 @@
           <button
             id="lock-btn"
             title="Lock Tree"
-            class="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition shrink-0 cursor-pointer"
+            class="p-2 rounded-xl text-white/85 hover:text-white hover:bg-white/15 transition shrink-0 cursor-pointer"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
@@ -251,7 +251,7 @@
           id="mobile-menu-btn"
           type="button"
           aria-label="Toggle menu"
-          class="sm:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition shrink-0 cursor-pointer"
+          class="sm:hidden p-2 rounded-xl text-white hover:bg-white/15 transition shrink-0 cursor-pointer"
         >
           <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
@@ -260,16 +260,16 @@
       </div>
 
       <!-- Mobile Dropdown Row (Tree Width + Home + Sync + Lock) -->
-      <div id="mobile-menu" class="hidden sm:hidden border-t border-slate-200/80 bg-white px-4 py-3">
+      <div id="mobile-menu" class="hidden sm:hidden border-t border-white/15 bg-forest-hover px-4 py-3">
         <div class="flex items-center justify-between gap-2">
           <!-- Mobile Tree Width Dropdown -->
           <select
             id="mobile-width-select"
             aria-label="Tree width level"
-            class="flex-1 py-2.5 pl-3 pr-6 text-xs font-medium rounded-xl bg-slate-100 text-slate-700 border border-transparent focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/20 transition cursor-pointer"
+            class="flex-1 py-2.5 pl-3 pr-6 text-xs font-medium rounded-xl bg-white/15 text-white border border-white/20 focus:border-white focus:outline-none focus:ring-2 focus:ring-white/30 transition cursor-pointer"
           >
-            <option value="0">Width: Core (0)</option>
-            <option value="1">Width: Extended (1)</option>
+            <option value="0" class="text-slate-900 bg-white">Width: Core (0)</option>
+            <option value="1" class="text-slate-900 bg-white">Width: Extended (1)</option>
           </select>
 
           <!-- Home / Re-center -->
@@ -277,7 +277,7 @@
             id="mobile-reset-btn"
             title="Re-center"
             aria-label="Re-center on current subject"
-            class="p-2.5 rounded-xl text-forest bg-sage hover:bg-sage-border/70 transition shrink-0 cursor-pointer"
+            class="p-2.5 rounded-xl text-white bg-white/15 hover:bg-white/25 transition shrink-0 cursor-pointer"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
@@ -289,7 +289,7 @@
             id="mobile-refresh-btn"
             title="Sync"
             aria-label="Refresh data from Google Sheets"
-            class="p-2.5 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 transition shrink-0 cursor-pointer"
+            class="p-2.5 rounded-xl text-white/90 bg-white/15 hover:bg-white/25 transition shrink-0 cursor-pointer"
           >
             <svg id="mobile-refresh-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -301,7 +301,7 @@
             id="mobile-lock-btn"
             title="Lock"
             aria-label="Lock Tree"
-            class="p-2.5 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 transition shrink-0 cursor-pointer"
+            class="p-2.5 rounded-xl text-white/90 bg-white/15 hover:bg-white/25 transition shrink-0 cursor-pointer"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
