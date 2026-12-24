@@ -545,6 +545,33 @@
       return PEOPLE.filter(p => p.mother_id === person.id || p.father_id === person.id);
     }
 
+    // Returns both biological children and step-children (via partners/spouses)
+    function getChildEntries(person) {
+      if (!person) return [];
+      const result = [];
+      const seen = new Set([person.id]);
+
+      // Biological children first
+      getChildren(person).forEach(c => {
+        if (!seen.has(c.id)) {
+          seen.add(c.id);
+          result.push({ person: c, type: "child", via: null });
+        }
+      });
+
+      // Step-children (children of partners/spouses who aren't biologically tied to person)
+      getPartnerEntries(person).forEach(entry => {
+        getChildren(entry.person).forEach(stepChild => {
+          if (!seen.has(stepChild.id)) {
+            seen.add(stepChild.id);
+            result.push({ person: stepChild, type: "stepchild", via: entry.person });
+          }
+        });
+      });
+
+      return result;
+    }
+
     function getGenerationLabel(level, isAncestor, count) {
       if (isAncestor) {
         if (level === 1) return count > 1 ? "Parents" : "Parent";
@@ -654,7 +681,7 @@
           ? `<span class="text-[10px] uppercase tracking-wider font-medium text-slate-400">Partner</span>`
           : role === "sibling"
           ? `<span class="text-[10px] uppercase tracking-wider font-medium text-slate-400">Sibling</span>`
-          : role === "stepsibling"
+          : role === "stepsibling" || role === "stepchild"
           ? `<span class="text-[10px] uppercase tracking-wider font-medium text-amber-600/80">Step</span>`
           : role === "stepparent"
           ? `<span class="text-[10px] uppercase tracking-wider font-medium text-amber-600/80">Step-parent</span>`
@@ -830,7 +857,7 @@
       const parents = getParents(subject);
       const siblingEntries = getSiblingEntries(subject);
       const partners = getPartnerEntries(subject);
-      const children = getChildren(subject);
+      const childEntries = getChildEntries(subject);
 
       let bandIndex = 0;
 
@@ -1094,17 +1121,19 @@
       mBand.appendChild(mGrid);
       container.appendChild(mBand);
 
-      // 4+. DYNAMIC DESCENDANT GENERATIONS (ALWAYS runs)
-      if (children.length > 0) {
-        let currentGen = children.slice().sort(compareByAge);
+      // 4+. DYNAMIC DESCENDANT GENERATIONS (Includes step-children inline!)
+      if (childEntries.length > 0) {
+        let currentGen = childEntries.slice().sort((a, b) => compareByAge(a.person, b.person));
         let genDepth = 1;
         const visitedDesc = new Set([subject.id]);
 
         while (currentGen.length > 0) {
-          currentGen.forEach(p => visitedDesc.add(p.id));
+          currentGen.forEach(e => visitedDesc.add(e.person.id));
 
           const genLabel = getGenerationLabel(genDepth, false, currentGen.length);
           const dBand = createGenerationBand(genLabel, bandIndex++);
+
+          const hasAnyStepInRow = currentGen.some(e => e.type === "stepchild");
 
           const genRow = document.createElement("div");
           genRow.className = "flex flex-nowrap items-start justify-center gap-4";
@@ -1112,27 +1141,48 @@
           const nextGen = [];
           const nextSeen = new Set();
 
-          currentGen.forEach(person => {
+          currentGen.forEach(entry => {
+            const person = entry.person;
             const pPartners = getPartnerEntries(person);
+
+            // Outer wrapper reserves uniform slot ABOVE green box when any step-child is in this row
+            const outerWrap = document.createElement("div");
+            outerWrap.className = "w-[210px] shrink-0 flex flex-col items-center";
+
+            if (hasAnyStepInRow) {
+              const pillSlot = document.createElement("div");
+              pillSlot.className = "h-6 mb-1.5 flex items-center justify-center";
+              if (entry.type === "stepchild" && entry.via) {
+                const tag = document.createElement("button");
+                tag.type = "button";
+                tag.onclick = () => openProfileDrawer(entry.via.id);
+                tag.className =
+                  "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-[10px] font-medium text-amber-800 transition cursor-pointer shadow-2xs";
+                tag.textContent = `via ${entry.via.first_name}`;
+                pillSlot.appendChild(tag);
+              }
+              outerWrap.appendChild(pillSlot);
+            }
 
             // Non-selected relationship box uses the soft muted sage green
             const unit = document.createElement("div");
             unit.className =
-              "w-[210px] shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-sage/55 border border-sage-border shadow-xs";
+              "w-full flex flex-col items-center p-3.5 rounded-3xl bg-sage/55 border border-sage-border shadow-xs";
 
-            unit.appendChild(createNodeCard(person, "descendant"));
-            pPartners.forEach(entry => {
-              unit.appendChild(renderRelationBadge(entry.status, true));
-              unit.appendChild(createNodeCard(entry.person, "spouse"));
+            unit.appendChild(createNodeCard(person, entry.type === "stepchild" ? "stepchild" : "descendant"));
+            pPartners.forEach(pEntry => {
+              unit.appendChild(renderRelationBadge(pEntry.status, true));
+              unit.appendChild(createNodeCard(pEntry.person, "spouse"));
             });
 
-            genRow.appendChild(unit);
+            outerWrap.appendChild(unit);
+            genRow.appendChild(outerWrap);
 
-            getChildren(person)
-              .sort(compareByAge)
+            getChildEntries(person)
+              .sort((a, b) => compareByAge(a.person, b.person))
               .forEach(k => {
-                if (!visitedDesc.has(k.id) && !nextSeen.has(k.id)) {
-                  nextSeen.add(k.id);
+                if (!visitedDesc.has(k.person.id) && !nextSeen.has(k.person.id)) {
+                  nextSeen.add(k.person.id);
                   nextGen.push(k);
                 }
               });
@@ -1185,7 +1235,7 @@
       const parents = getParents(person);
       const partners = getPartnerEntries(person);
       const siblingEntries = getSiblingEntries(person);
-      const children = getChildren(person);
+      const childEntries = getChildEntries(person);
 
       const content = document.getElementById("drawer-content");
       const footer = document.getElementById("drawer-footer");
@@ -1266,10 +1316,10 @@
               <div class="flex flex-wrap gap-2">${siblingEntries.map(e => relationChip(e.person, e.type === "stepsibling" ? "step" : "")).join("")}</div>
             </div>
           ` : ""}
-          ${children.length ? `
+          ${childEntries.length ? `
             <div>
               <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-2">Children</div>
-              <div class="flex flex-wrap gap-2">${children.map(p => relationChip(p)).join("")}</div>
+              <div class="flex flex-wrap gap-2">${childEntries.map(e => relationChip(e.person, e.type === "stepchild" ? "step" : "")).join("")}</div>
             </div>
           ` : ""}
         </div>
