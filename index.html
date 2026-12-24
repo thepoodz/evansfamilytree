@@ -805,8 +805,6 @@
 
           const isStepLine = isChildStep || isParentStep;
 
-          // Horizontal turn sits cleanly BELOW the header in the open lane above the child card
-          // Step lines sit 6px higher so they never overlap direct lines
           const turnY = childTop.y - (isStepLine ? 30 : 22);
 
           const d = `M ${parentBottom.x} ${parentBottom.y} V ${turnY} H ${childTop.x} V ${childTop.y}`;
@@ -1024,20 +1022,38 @@
 
       leftSiblings.forEach(e => mLeft.appendChild(buildSiblingColumn(e)));
 
+      const hasMultiplePartners = partners.length > 1;
       const subjectCol = document.createElement("div");
-      subjectCol.className =
-        "w-[225px] shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-sage/55 border border-sage-border shadow-sm";
+      subjectCol.className = hasMultiplePartners
+        ? "shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-sage/55 border border-sage-border shadow-sm"
+        : "w-[225px] shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-sage/55 border border-sage-border shadow-sm";
 
       const subjectCardWrap = document.createElement("div");
-      subjectCardWrap.className = "w-full";
+      subjectCardWrap.className = hasMultiplePartners ? "w-[215px]" : "w-full";
       subjectCardWrap.appendChild(createNodeCard(subject, "subject"));
       subjectCol.appendChild(subjectCardWrap);
 
-      // Show ALL partners stacked cleanly under the subject card
-      partners.forEach(entry => {
-        subjectCol.appendChild(renderRelationBadge(entry.status, true));
-        subjectCol.appendChild(createNodeCard(entry.person, "spouse"));
-      });
+      if (hasMultiplePartners) {
+        // Show multiple partners SIDE BY SIDE right under the subject card
+        const partnersRow = document.createElement("div");
+        partnersRow.className = "flex flex-nowrap items-start justify-center gap-3 mt-1";
+
+        partners.forEach(entry => {
+          const pCol = document.createElement("div");
+          pCol.className = "w-[205px] shrink-0 flex flex-col items-center";
+          pCol.appendChild(renderRelationBadge(entry.status, true));
+          pCol.appendChild(createNodeCard(entry.person, "spouse"));
+          partnersRow.appendChild(pCol);
+        });
+
+        subjectCol.appendChild(partnersRow);
+      } else {
+        // Single partner stacks cleanly underneath the subject card
+        partners.forEach(entry => {
+          subjectCol.appendChild(renderRelationBadge(entry.status, true));
+          subjectCol.appendChild(createNodeCard(entry.person, "spouse"));
+        });
+      }
 
       mCenter.appendChild(subjectCol);
       rightSiblings.forEach(e => mRight.appendChild(buildSiblingColumn(e)));
