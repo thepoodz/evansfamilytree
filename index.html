@@ -1011,18 +1011,19 @@
 
         let parentIds = [child.father_id, child.mother_id].filter(Boolean);
 
-        // If the child has two visible parents stacked vertically (same column),
-        // only draw the connector line from the bottom spouse to avoid double lines.
-        if (parentIds.length === 2) {
-          const p0Bottom = getAnchor(parentIds[0], "bottom");
-          const p1Bottom = getAnchor(parentIds[1], "bottom");
-          if (p0Bottom && p1Bottom) {
-            const isStackedVertically =
-              Math.abs(p0Bottom.x - p1Bottom.x) < 15 &&
-              Math.abs(p0Bottom.y - p1Bottom.y) > 20;
-            if (isStackedVertically) {
-              parentIds = [p0Bottom.y > p1Bottom.y ? parentIds[0] : parentIds[1]];
-            }
+        // If a child has multiple visible parents and some are higher up (e.g., subject above partners),
+        // only draw the connector line from the lower partner(s) so lines don't cut through cards.
+        if (parentIds.length > 1) {
+          const parentPositions = parentIds
+            .map(pid => ({ pid, pos: getAnchor(pid, "bottom") }))
+            .filter(item => item.pos && item.pos.y < childTop.y - 4);
+
+          if (parentPositions.length > 1) {
+            const maxY = Math.max(...parentPositions.map(item => item.pos.y));
+            // Keep only the parent(s) within 20px of the lowest parent's bottom edge
+            parentIds = parentPositions
+              .filter(item => maxY - item.pos.y <= 20)
+              .map(item => item.pid);
           }
         }
 
