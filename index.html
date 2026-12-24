@@ -430,9 +430,12 @@
         minZoom: 0.35,
         initialZoom: 1,
         smoothScroll: true,
-        bounds: true,          // Keeps the tree inside the viewport
-        boundsPadding: 0.2,    // Allows slight breathing room past edges without losing the tree
+        bounds: true,
+        boundsPadding: 0.2,
         zoomDoubleClickSpeed: 1,
+        // Critical for mobile: stop panzoom from calling preventDefault() on touchstart
+        // so card and bullseye tap/click events still fire normally
+        onTouch: () => false,
         beforeMouseDown: (e) => {
           return e.target.closest("input, select") !== null;
         },
@@ -453,7 +456,7 @@
       }, { capture: true });
 
       viewport.addEventListener("pointermove", (e) => {
-        if (Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) > 6) {
+        if (Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) > 10) {
           wasDragged = true;
         }
       }, { capture: true });
