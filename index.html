@@ -1191,10 +1191,11 @@
       rightSiblings.sort((a, b) => compareByAge(a.person, b.person));
 
       function buildSiblingColumn(entry) {
-        // Outer wrapper reserves a uniform slot ABOVE the green relationship box
-        // so "via [Name]" sits outside the box and every box in the row aligns cleanly
+        const sPartners = getPartnerEntries(entry.person);
+        const hasMultiple = sPartners.length > 1;
+
         const outerWrap = document.createElement("div");
-        outerWrap.className = "w-[205px] shrink-0 flex flex-col items-center";
+        outerWrap.className = (hasMultiple ? "shrink-0" : "w-[205px] shrink-0") + " flex flex-col items-center";
 
         if (hasAnyViaPill) {
           const pillSlot = document.createElement("div");
@@ -1221,29 +1222,40 @@
           outerWrap.appendChild(pillSlot);
         }
 
-        // Non-selected relationship box uses the soft muted sage green
         const col = document.createElement("div");
         col.className =
-          "w-full flex flex-col items-center p-3.5 rounded-3xl bg-sage/55 border border-sage-border shadow-xs";
+          (hasMultiple ? "shrink-0" : "w-full") +
+          " flex flex-col items-center p-3.5 rounded-3xl bg-sage/55 border border-sage-border shadow-xs";
 
-        col.appendChild(createNodeCard(entry.person, entry.type));
+        const cardWrap = document.createElement("div");
+        cardWrap.className = hasMultiple ? "w-[205px]" : "w-full";
+        cardWrap.appendChild(createNodeCard(entry.person, entry.type));
+        col.appendChild(cardWrap);
 
-        const sPartners = getPartnerEntries(entry.person);
-        if (sPartners.length > 0) {
-          const pRow = document.createElement("div");
-          pRow.className = "w-full flex flex-col items-center";
+        if (hasMultiple) {
+          const partnersRow = document.createElement("div");
+          partnersRow.className = "flex flex-nowrap items-stretch justify-center gap-3 mt-1";
+
           sPartners.forEach(pEntry => {
-            pRow.appendChild(renderRelationBadge(pEntry.status, true));
-            pRow.appendChild(createNodeCard(pEntry.person, "spouse"));
+            const pCol = document.createElement("div");
+            pCol.className = "w-[195px] shrink-0 flex flex-col items-center";
+            pCol.appendChild(renderRelationBadge(pEntry.status, true));
+            const cardSlot = document.createElement("div");
+            cardSlot.className = "w-full flex-1 flex";
+            cardSlot.appendChild(createNodeCard(pEntry.person, "spouse"));
+            pCol.appendChild(cardSlot);
+            partnersRow.appendChild(pCol);
           });
-          col.appendChild(pRow);
+
+          col.appendChild(partnersRow);
+        } else if (sPartners.length === 1) {
+          col.appendChild(renderRelationBadge(sPartners[0].status, true));
+          col.appendChild(createNodeCard(sPartners[0].person, "spouse"));
         }
 
         outerWrap.appendChild(col);
         return outerWrap;
       }
-
-      leftSiblings.forEach(e => mLeft.appendChild(buildSiblingColumn(e)));
 
       // Add matching spacer above the Subject box whenever any step- or half-sibling pill is present
       if (hasAnyViaPill) {
