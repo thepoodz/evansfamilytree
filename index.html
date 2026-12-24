@@ -43,15 +43,6 @@
       box-shadow: 0 10px 25px -5px rgba(31, 78, 61, 0.12), 0 8px 10px -6px rgba(31, 78, 61, 0.08);
     }
 
-    .sibling-branch {
-      opacity: 0.6;
-      transition: opacity 0.2s ease;
-    }
-    .sibling-branch:hover,
-    .sibling-branch:focus-within {
-      opacity: 1;
-    }
-
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -75,7 +66,7 @@
     }
 
     .subject-ring {
-      box-shadow: 0 0 0 3px rgba(31, 78, 61, 0.15), 0 8px 20px -4px rgba(31, 78, 61, 0.18);
+      box-shadow: 0 0 0 3px rgba(31, 78, 61, 0.18), 0 8px 20px -4px rgba(31, 78, 61, 0.22);
     }
 
     /* Locked 3-column symmetry grid: keeps Subject & Parents midpoint dead-center regardless of uneven siblings */
@@ -497,7 +488,7 @@
           partner: "partner"
         };
         const text = labels[status] || status;
-        badge = `<span class="px-1.5 py-0.5 mx-0.5 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">${text}</span>`;
+        badge = `<span class="px-1.5 py-0.5 mx-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap shadow-2xs">${text}</span>`;
       }
 
       wrap.innerHTML = `${line}${badge}${line}`;
@@ -620,7 +611,7 @@
     }
 
     // =========================================================
-    // RENDER NODE CARD (2-line names + bullseye shortcut)
+    // RENDER NODE CARD (Uniform height + 2-line names + bullseye shortcut)
     // =========================================================
     function createNodeCard(person, role = "default") {
       const isSubject = role === "subject";
@@ -635,7 +626,7 @@
       btn.onclick = () => openProfileDrawer(person.id);
 
       let cardClasses =
-        "node-card cursor-pointer text-left rounded-2xl bg-white border flex items-center gap-3 px-3.5 py-3 shadow-sm focus:outline-none focus:ring-2 focus:ring-forest/40 w-full ";
+        "node-card cursor-pointer text-left rounded-2xl bg-white border flex items-center gap-3 px-3.5 py-3 shadow-sm focus:outline-none focus:ring-2 focus:ring-forest/40 w-full min-h-[84px] h-full ";
 
       if (isSubject) {
         cardClasses += "border-forest border-2 subject-ring";
@@ -667,7 +658,7 @@
 
       btn.innerHTML = `
         ${avatarHtml}
-        <div class="min-w-0 flex-1">
+        <div class="min-w-0 flex-1 flex flex-col justify-center">
           ${roleTag}
           <div class="text-sm font-semibold text-slate-900 leading-tight break-words">
             <div>${person.first_name}</div>
@@ -742,7 +733,6 @@
 
     // =========================================================
     // DYNAMIC MULTI-BRANCH SVG CONNECTOR LINES
-    // Drops vertically past header, turns horizontally in the dedicated lane above the child row
     // =========================================================
     function drawConnectorLines() {
       const container = document.getElementById("hourglass-container");
@@ -788,9 +778,7 @@
         const childTop = getAnchor(childId, "top");
         if (!childTop) return;
 
-        const isChildStep =
-          cardEl.closest(".sibling-branch") !== null &&
-          cardEl.textContent.includes("Step");
+        const isChildStep = cardEl.textContent.includes("Step");
 
         const parentIds = [child.father_id, child.mother_id].filter(Boolean);
         parentIds.forEach(pid => {
@@ -799,14 +787,10 @@
           if (!parentBottom || !parentEl) return;
           if (parentBottom.y >= childTop.y - 4) return;
 
-          const isParentStep =
-            parentEl.closest(".sibling-branch") !== null &&
-            parentEl.textContent.includes("Step-parent");
-
+          const isParentStep = parentEl.textContent.includes("Step-parent");
           const isStepLine = isChildStep || isParentStep;
 
           const turnY = childTop.y - (isStepLine ? 30 : 22);
-
           const d = `M ${parentBottom.x} ${parentBottom.y} V ${turnY} H ${childTop.x} V ${childTop.y}`;
           addPath(d, isStepLine);
         });
@@ -814,7 +798,7 @@
     }
 
     // =========================================================
-    // RENDER HOURGLASS (All generations always get their own row)
+    // RENDER HOURGLASS
     // =========================================================
     function renderHourglass(subjectId) {
       const subject = getPerson(subjectId);
@@ -864,10 +848,10 @@
           const band = createGenerationBand(label, bandIndex++);
 
           const aRow = document.createElement("div");
-          aRow.className = "flex flex-nowrap justify-center gap-3";
+          aRow.className = "flex flex-nowrap items-stretch justify-center gap-3";
           rowPeople.forEach(anc => {
             const wrap = document.createElement("div");
-            wrap.className = genDepth >= 3 ? "w-[175px] shrink-0" : "w-[185px] shrink-0";
+            wrap.className = genDepth >= 3 ? "w-[175px] shrink-0 flex" : "w-[185px] shrink-0 flex";
             wrap.appendChild(createNodeCard(anc, "ancestor"));
             aRow.appendChild(wrap);
           });
@@ -883,16 +867,16 @@
 
         const parentIds = new Set(parents.map(p => p.id));
         const pGrid = document.createElement("div");
-        pGrid.className = "axis-grid items-center";
+        pGrid.className = "axis-grid items-stretch";
 
         const pLeft = document.createElement("div");
-        pLeft.className = "flex items-center justify-end gap-2 pr-2";
+        pLeft.className = "flex items-stretch justify-end gap-2 pr-2";
 
         const pCenter = document.createElement("div");
         pCenter.className = "flex items-center justify-center";
 
         const pRight = document.createElement("div");
-        pRight.className = "flex items-center justify-start gap-2 pl-2";
+        pRight.className = "flex items-stretch justify-start gap-2 pl-2";
 
         if (parents.length === 2) {
           const p1 = parents[0];
@@ -902,13 +886,13 @@
 
           p1Steps.forEach(entry => {
             const spWrap = document.createElement("div");
-            spWrap.className = "sibling-branch w-[175px] shrink-0";
+            spWrap.className = "w-[175px] shrink-0 flex";
             spWrap.appendChild(createNodeCard(entry.person, "stepparent"));
             pLeft.appendChild(spWrap);
             pLeft.appendChild(renderRelationBadge(entry.status, false));
           });
           const w1 = document.createElement("div");
-          w1.className = "w-[185px] shrink-0";
+          w1.className = "w-[185px] shrink-0 flex";
           w1.appendChild(createNodeCard(p1, "ancestor"));
           pLeft.appendChild(w1);
 
@@ -916,14 +900,14 @@
           pCenter.appendChild(renderRelationBadge(relStatus, false));
 
           const w2 = document.createElement("div");
-          w2.className = "w-[185px] shrink-0";
+          w2.className = "w-[185px] shrink-0 flex";
           w2.appendChild(createNodeCard(p2, "ancestor"));
           pRight.appendChild(w2);
 
           p2Steps.forEach(entry => {
             pRight.appendChild(renderRelationBadge(entry.status, false));
             const spWrap = document.createElement("div");
-            spWrap.className = "sibling-branch w-[175px] shrink-0";
+            spWrap.className = "w-[175px] shrink-0 flex";
             spWrap.appendChild(createNodeCard(entry.person, "stepparent"));
             pRight.appendChild(spWrap);
           });
@@ -931,14 +915,14 @@
           const p1 = parents[0];
           const p1Steps = getPartnerEntries(p1).filter(e => !parentIds.has(e.person.id));
           const w1 = document.createElement("div");
-          w1.className = "w-[185px] shrink-0";
+          w1.className = "w-[185px] shrink-0 flex";
           w1.appendChild(createNodeCard(p1, "ancestor"));
           pCenter.appendChild(w1);
 
           p1Steps.forEach(entry => {
             pRight.appendChild(renderRelationBadge(entry.status, false));
             const spWrap = document.createElement("div");
-            spWrap.className = "sibling-branch w-[175px] shrink-0";
+            spWrap.className = "w-[175px] shrink-0 flex";
             spWrap.appendChild(createNodeCard(entry.person, "stepparent"));
             pRight.appendChild(spWrap);
           });
@@ -993,9 +977,10 @@
       }
 
       function buildSiblingColumn(entry) {
+        // Non-selected relationship box uses the soft muted sage green
         const col = document.createElement("div");
         col.className =
-          "sibling-branch w-[205px] shrink-0 flex flex-col items-center p-3 rounded-3xl bg-white/90 border border-slate-200/80 shadow-xs";
+          "w-[205px] shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-sage/55 border border-sage-border shadow-xs";
 
         if (entry.type === "stepsibling") {
           const stepParent = getConnectingStepParent(entry.person);
@@ -1012,10 +997,16 @@
 
         col.appendChild(createNodeCard(entry.person, entry.type));
 
-        getPartnerEntries(entry.person).forEach(pEntry => {
-          col.appendChild(renderRelationBadge(pEntry.status, true));
-          col.appendChild(createNodeCard(pEntry.person, "spouse"));
-        });
+        const sPartners = getPartnerEntries(entry.person);
+        if (sPartners.length > 0) {
+          const pRow = document.createElement("div");
+          pRow.className = "w-full flex flex-col items-center";
+          sPartners.forEach(pEntry => {
+            pRow.appendChild(renderRelationBadge(pEntry.status, true));
+            pRow.appendChild(createNodeCard(pEntry.person, "spouse"));
+          });
+          col.appendChild(pRow);
+        }
 
         return col;
       }
@@ -1023,10 +1014,11 @@
       leftSiblings.forEach(e => mLeft.appendChild(buildSiblingColumn(e)));
 
       const hasMultiplePartners = partners.length > 1;
+      // Selected Subject relationship box uses a richer, more saturated green
       const subjectCol = document.createElement("div");
       subjectCol.className = hasMultiplePartners
-        ? "shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-sage/55 border border-sage-border shadow-sm"
-        : "w-[225px] shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-sage/55 border border-sage-border shadow-sm";
+        ? "shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-emerald-100/90 border border-emerald-400/75 shadow-sm"
+        : "w-[225px] shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-emerald-100/90 border border-emerald-400/75 shadow-sm";
 
       const subjectCardWrap = document.createElement("div");
       subjectCardWrap.className = hasMultiplePartners ? "w-[215px]" : "w-full";
@@ -1034,21 +1026,22 @@
       subjectCol.appendChild(subjectCardWrap);
 
       if (hasMultiplePartners) {
-        // Show multiple partners SIDE BY SIDE right under the subject card
         const partnersRow = document.createElement("div");
-        partnersRow.className = "flex flex-nowrap items-start justify-center gap-3 mt-1";
+        partnersRow.className = "flex flex-nowrap items-stretch justify-center gap-3 mt-1";
 
         partners.forEach(entry => {
           const pCol = document.createElement("div");
           pCol.className = "w-[205px] shrink-0 flex flex-col items-center";
           pCol.appendChild(renderRelationBadge(entry.status, true));
-          pCol.appendChild(createNodeCard(entry.person, "spouse"));
+          const cardSlot = document.createElement("div");
+          cardSlot.className = "w-full flex-1 flex";
+          cardSlot.appendChild(createNodeCard(entry.person, "spouse"));
+          pCol.appendChild(cardSlot);
           partnersRow.appendChild(pCol);
         });
 
         subjectCol.appendChild(partnersRow);
       } else {
-        // Single partner stacks cleanly underneath the subject card
         partners.forEach(entry => {
           subjectCol.appendChild(renderRelationBadge(entry.status, true));
           subjectCol.appendChild(createNodeCard(entry.person, "spouse"));
@@ -1064,7 +1057,7 @@
       mBand.appendChild(mGrid);
       container.appendChild(mBand);
 
-      // 4+. DYNAMIC DESCENDANT GENERATIONS (ALWAYS runs—even if subject has multiple partners)
+      // 4+. DYNAMIC DESCENDANT GENERATIONS (ALWAYS runs)
       if (children.length > 0) {
         let currentGen = children.slice().sort(compareByAge);
         let genDepth = 1;
@@ -1085,9 +1078,10 @@
           currentGen.forEach(person => {
             const pPartners = getPartnerEntries(person);
 
+            // Non-selected relationship box uses the soft muted sage green
             const unit = document.createElement("div");
             unit.className =
-              "w-[210px] shrink-0 flex flex-col items-center p-3 rounded-3xl bg-white/90 border border-slate-200/80 shadow-xs";
+              "w-[210px] shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-sage/55 border border-sage-border shadow-xs";
 
             unit.appendChild(createNodeCard(person, "descendant"));
             pPartners.forEach(entry => {
