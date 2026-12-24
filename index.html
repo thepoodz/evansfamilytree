@@ -707,7 +707,30 @@ function getGreatGrandparents(person) {
       const siblingEntries = getSiblingEntries(subject);
       const partners = getPartnerEntries(subject);
       const children = getChildren(subject);
+      const greatGrandparents = getGreatGrandparents(subject);
 
+      // 0. GREAT-GRANDPARENTS ROW
+      if (greatGrandparents.length > 0) {
+        const ggpLabel = document.createElement("div");
+        ggpLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2";
+        ggpLabel.textContent = "Great-Grandparents";
+        container.appendChild(ggpLabel);
+
+        const ggpRow = document.createElement("div");
+        ggpRow.className = "flex flex-nowrap justify-center gap-3";
+        greatGrandparents.forEach(ggp => {
+          const wrap = document.createElement("div");
+          wrap.className = "w-[175px] shrink-0";
+          wrap.appendChild(createNodeCard(ggp, "ancestor"));
+          ggpRow.appendChild(wrap);
+        });
+        container.appendChild(ggpRow);
+
+        const vLine = document.createElement("div");
+        vLine.className = "connector-v h-7";
+        container.appendChild(vLine);
+      }
+      
       // 1. GRANDPARENTS ROW
       if (grandparents.length > 0) {
         const gpLabel = document.createElement("div");
