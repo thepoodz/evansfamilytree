@@ -941,9 +941,89 @@
     }
 
     // =========================================================
-    // DYNAMIC MULTI-BRANCH SVG CONNECTOR LINES (Unscaled coords)
+    // ALIGN AUNTS & UNCLES DIRECTLY ABOVE THEIR OWN CHILDREN
+    // (Prevents cousin connector lines from crossing)
     // =========================================================
-   // =========================================================
+    function alignAuntsAndUncles() {
+      if (treeWidthLevel < 2) return;
+      const container = document.getElementById("hourglass-container");
+      if (!container) return;
+
+      const scale = pzInstance ? (pzInstance.getTransform().scale || 1) : 1;
+      const auntUncleCards = Array.from(container.querySelectorAll('[data-role="auntuncle"]'));
+      if (auntUncleCards.length === 0) return;
+
+      // Reset any previous inline shifts
+      auntUncleCards.forEach(el => {
+        el.style.transform = "";
+      });
+
+      const cRect = container.getBoundingClientRect();
+
+      // Group aunt/uncle cards by left vs right side of the parents row
+      const rightSide = [];
+      const leftSide = [];
+      const parentAxisEl = document.getElementById("subject-anchor");
+      const axisX = parentAxisEl
+        ? (parentAxisEl.getBoundingClientRect().left - cRect.left + parentAxisEl.getBoundingClientRect().width / 2) / scale
+        : 0;
+
+      auntUncleCards.forEach(el => {
+        const pid = el.getAttribute("data-person-id");
+        const r = el.getBoundingClientRect();
+        const currentCenterX = (r.left - cRect.left + r.width / 2) / scale;
+
+        // Find all visible cousin cards belonging to this aunt/uncle
+        const kids = Array.from(container.querySelectorAll('[data-role="cousin"]')).filter(cEl => {
+          const cid = cEl.getAttribute("data-person-id");
+          const child = getPerson(cid);
+          return child && (child.father_id === pid || child.mother_id === pid);
+        });
+
+        if (kids.length === 0) return;
+
+        const kidCenters = kids.map(k => {
+          const kr = k.getBoundingClientRect();
+          return (kr.left - cRect.left + kr.width / 2) / scale;
+        });
+        const targetCenterX = (Math.min(...kidCenters) + Math.max(...kidCenters)) / 2;
+
+        const item = { el, pid, currentCenterX, targetCenterX, width: r.width / scale };
+        if (currentCenterX >= axisX) {
+          rightSide.push(item);
+        } else {
+          leftSide.push(item);
+        }
+      });
+
+      const GAP = 16;
+
+      // Shift right-side aunts/uncles outward (left-to-right order, no overlaps)
+      rightSide.sort((a, b) => a.currentCenterX - b.currentCenterX);
+      let prevRightEdge = -Infinity;
+      rightSide.forEach(item => {
+        let desiredCenter = item.targetCenterX;
+        const minCenter = prevRightEdge + GAP + item.width / 2;
+        if (desiredCenter < minCenter) desiredCenter = minCenter;
+        const shiftX = desiredCenter - item.currentCenterX;
+        item.el.style.transform = `translateX(${shiftX}px)`;
+        prevRightEdge = desiredCenter + item.width / 2;
+      });
+
+      // Shift left-side aunts/uncles outward (right-to-left order, no overlaps)
+      leftSide.sort((a, b) => b.currentCenterX - a.currentCenterX);
+      let prevLeftEdge = Infinity;
+      leftSide.forEach(item => {
+        let desiredCenter = item.targetCenterX;
+        const maxCenter = prevLeftEdge - GAP - item.width / 2;
+        if (desiredCenter > maxCenter) desiredCenter = maxCenter;
+        const shiftX = desiredCenter - item.currentCenterX;
+        item.el.style.transform = `translateX(${shiftX}px)`;
+        prevLeftEdge = desiredCenter - item.width / 2;
+      });
+    }
+
+    // =========================================================
     // DYNAMIC MULTI-BRANCH SVG CONNECTOR LINES (Unscaled coords)
     // =========================================================
     function drawConnectorLines() {
@@ -1039,7 +1119,6 @@
             if (lineType === "step") {
               turnY = hBottom + 16;
             } else if (childRole === "nibling" || childRole === "cousin") {
-              // Stagger each aunt/uncle or sibling's horizontal bar by 10px
               const laneIndex = assignLane(band, pid);
               turnY = hBottom + 18 + (laneIndex * 10);
             } else {
@@ -1607,6 +1686,7 @@
       }
 
       requestAnimationFrame(() => {
+        alignAuntsAndUncles();
         drawConnectorLines();
         requestAnimationFrame(() => {
           centerOnSubject(false);
@@ -1621,6 +1701,7 @@
       const widthChanged = window.innerWidth !== lastWindowWidth;
       lastWindowWidth = window.innerWidth;
       if (widthChanged) {
+        alignAuntsAndUncles();
         drawConnectorLines();
         centerOnSubject(false);
       }
