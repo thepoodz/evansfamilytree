@@ -803,6 +803,16 @@ function renderHourglass(subjectId) {
     });
   }
 
+  // Check if the subject has biological children with more than one partner
+  const subjectCoParentIds = new Set();
+  firstGenEntries.forEach(e => {
+    if (e.type === "child") {
+      const otherId = e.person.mother_id === subject.id ? e.person.father_id : e.person.mother_id;
+      if (otherId) subjectCoParentIds.add(otherId);
+    }
+  });
+  const hasMultipleCoParents = subjectCoParentIds.size > 1;
+
   if (firstGenEntries.length > 0) {
     let currentGen = firstGenEntries.sort((a, b) => compareByAge(a.person, b.person));
     let genDepth = 1;
@@ -818,7 +828,10 @@ function renderHourglass(subjectId) {
       const dBand = createGenerationBand(genLabel, bandIndex++);
 
       const hasAnyPillInRow = currentGen.some(
-        e => e.type === "stepchild" || e.type === "nibling"
+        e =>
+          e.type === "stepchild" ||
+          e.type === "nibling" ||
+          (genDepth === 1 && hasMultipleCoParents && e.type === "child")
       );
 
       const genRow = document.createElement("div");
@@ -837,6 +850,14 @@ function renderHourglass(subjectId) {
         if (hasAnyPillInRow) {
           const pillSlot = document.createElement("div");
           pillSlot.className = "h-6 mb-1.5 flex items-center justify-center";
+
+          // Determine the "via" parent for children when subject has multiple co-parents
+          let childViaParent = null;
+          if (genDepth === 1 && hasMultipleCoParents && entry.type === "child") {
+            const otherId = person.mother_id === subject.id ? person.father_id : person.mother_id;
+            childViaParent = getPerson(otherId);
+          }
+
           if (entry.type === "stepchild" && entry.via) {
             const tag = document.createElement("button");
             tag.type = "button";
@@ -858,6 +879,17 @@ function renderHourglass(subjectId) {
             tag.className =
               "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-200/90 text-[10px] font-medium text-slate-600 transition cursor-pointer shadow-2xs";
             tag.textContent = `via ${entry.via.first_name}`;
+            pillSlot.appendChild(tag);
+          } else if (childViaParent) {
+            const tag = document.createElement("button");
+            tag.type = "button";
+            tag.onclick = () => {
+              if (isClickBlockedByDrag()) return;
+              openProfileDrawer(childViaParent.id);
+            };
+            tag.className =
+              "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-200/90 text-[10px] font-medium text-slate-600 transition cursor-pointer shadow-2xs";
+            tag.textContent = `via ${childViaParent.first_name}`;
             pillSlot.appendChild(tag);
           }
           outerWrap.appendChild(pillSlot);
