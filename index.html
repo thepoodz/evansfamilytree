@@ -932,7 +932,6 @@ function getGenerationLabel(level, isAncestor, count) {
         const childRole = cardEl.getAttribute("data-role") || "";
         const child = getPerson(childId);
         if (!child) return;
-        if (childRole === "nibling") return;
 
         const childTop = getAnchor(childId, "top");
         if (!childTop) return;
@@ -960,17 +959,24 @@ function getGenerationLabel(level, isAncestor, count) {
           // Measure from the band's header so the yellow line sits exactly X (16px) below the header
           // and the grey/purple line sits exactly X (16px) below the yellow line, leaving X (16px) above the cards
           const band = cardEl.closest(".gen-band");
-          const headerEl = band ? band.querySelector(".gen-header") : null;
-          let turnY;
-          if (headerEl) {
-            const hBottom = headerEl.getBoundingClientRect().bottom - cRect.top;
-            turnY = lineType === "step" ? hBottom + 16 : hBottom + 32;
-          } else {
-            turnY = childTop.y - (lineType === "step" ? 32 : 16);
-          }
+       const headerEl = band ? band.querySelector(".gen-header") : null;
+       let turnY;
+       if (headerEl) {
+         const hBottom = headerEl.getBoundingClientRect().bottom - cRect.top;
+         if (lineType === "step") {
+           turnY = hBottom + 16;
+         } else if (childRole === "nibling") {
+           // Give niblings their own horizontal lane so they don't visually tangle with Subject's kids
+           turnY = hBottom + 24;
+         } else {
+           turnY = hBottom + 32;
+         }
+       } else {
+         turnY = childTop.y - (lineType === "step" ? 32 : 16);
+       }
 
-          const d = `M ${parentBottom.x} ${parentBottom.y} V ${turnY} H ${childTop.x} V ${childTop.y}`;
-          addPath(d, lineType);
+       const d = `M ${parentBottom.x} ${parentBottom.y} V ${turnY} H ${childTop.x} V ${childTop.y}`;
+       addPath(d, lineType);
         });
       });
     }
