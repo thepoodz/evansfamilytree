@@ -699,7 +699,7 @@
         container.appendChild(vLine);
       }
 
-      // 2. PARENTS + STEP-PARENTS ROW
+      // 2. PARENTS ROW (Bio/Listed Parents + subtle step-parents)
       if (parents.length > 0) {
         const pLabel = document.createElement("div");
         pLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2";
@@ -715,10 +715,8 @@
         pRow.className = "flex flex-nowrap justify-center items-center gap-2 sm:gap-3 w-max mx-auto px-2";
 
         parents.forEach((parent, idx) => {
-          // Find any partner of this parent who isn't the other listed parent
           const stepPartners = getPartnerEntries(parent).filter(e => !parentIds.has(e.person.id));
 
-          // Left parent's step-partners sit to the FAR LEFT; right parent's sit to the FAR RIGHT
           if (idx === 0) {
             stepPartners.forEach(entry => {
               const spWrap = document.createElement("div");
@@ -729,14 +727,12 @@
             });
           }
 
-          // The biological/listed parent (full opacity)
           const wrap = document.createElement("div");
           wrap.className = "w-[185px] shrink-0";
           wrap.appendChild(createNodeCard(parent, "ancestor"));
           pRow.appendChild(wrap);
 
           if (idx === 0 && parents.length === 2) {
-            // Connector between the two listed parents
             const connector = document.createElement("div");
             connector.className = "hidden sm:flex items-center justify-center w-6 h-0.5 bg-slate-300 shrink-0";
             pRow.appendChild(connector);
@@ -759,14 +755,13 @@
         container.appendChild(vLine);
       }
 
-      // 3. MIDDLE ROW: SUBJECT (+ side-by-side partners & kids when 2+) & AGE-SORTED SIBLINGS / STEP-SIBLINGS
+      // 3. MIDDLE ROW: ALL SIBLINGS SORTED STRICTLY BY AGE (with step-parent mini-tags hooked on)
       const middleScrollWrap = document.createElement("div");
       middleScrollWrap.className = "w-full overflow-x-auto no-scrollbar py-1 px-2";
 
       const middleRow = document.createElement("div");
       middleRow.className = "flex flex-nowrap items-start gap-4 w-max mx-auto px-2";
 
-      // Sort siblings + step-siblings by age relative to Subject
       const leftSiblings = [];
       const rightSiblings = [];
       siblingEntries.forEach(entry => {
@@ -779,10 +774,38 @@
       leftSiblings.sort((a, b) => compareByAge(a.person, b.person));
       rightSiblings.sort((a, b) => compareByAge(a.person, b.person));
 
+      // Helper to find the step-parent linking a step-sibling to the subject
+      function getConnectingStepParent(sib) {
+        const subjectParents = getParents(subject);
+        for (const p of subjectParents) {
+          const stepPartners = getPartnerEntries(p);
+          for (const st of stepPartners) {
+            if (sib.mother_id === st.person.id || sib.father_id === st.person.id) {
+              return st.person;
+            }
+          }
+        }
+        return null;
+      }
+
       function buildSiblingColumn(entry) {
         const col = document.createElement("div");
         col.className =
           "sibling-branch w-[205px] shrink-0 flex flex-col items-center p-3 rounded-3xl bg-white/60 border border-slate-200/80 shadow-xs";
+
+        // Hook the step-parent right onto the top of the step-sibling's card
+        if (entry.type === "stepsibling") {
+          const stepParent = getConnectingStepParent(entry.person);
+          if (stepParent) {
+            const tag = document.createElement("button");
+            tag.type = "button";
+            tag.onclick = () => openProfileDrawer(stepParent.id);
+            tag.className =
+              "mb-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-[10px] font-medium text-amber-800 transition cursor-pointer";
+            tag.textContent = `via ${stepParent.first_name}`;
+            col.appendChild(tag);
+          }
+        }
 
         col.appendChild(createNodeCard(entry.person, entry.type));
 
@@ -795,56 +818,45 @@
         return col;
       }
 
-      // Left (older) siblings
+      // Older siblings (left)
       leftSiblings.forEach(e => middleRow.appendChild(buildSiblingColumn(e)));
 
-      // Determine if Subject has multiple partners → use side-by-side partner columns with each partner's kids underneath
+      // Subject column
       const useMultiPartnerLayout = partners.length > 1;
-
       const subjectCol = document.createElement("div");
       subjectCol.className = useMultiPartnerLayout
         ? "shrink-0 flex flex-col items-center p-4 rounded-3xl bg-sage/45 border border-sage-border shadow-sm"
         : "w-[225px] shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-sage/45 border border-sage-border shadow-sm";
 
-      // Subject card at top
       const subjectCardWrap = document.createElement("div");
       subjectCardWrap.className = useMultiPartnerLayout ? "w-[215px]" : "w-full";
       subjectCardWrap.appendChild(createNodeCard(subject, "subject"));
       subjectCol.appendChild(subjectCardWrap);
 
       if (useMultiPartnerLayout) {
-        // Side-by-side partner columns directly under Subject, with each partner's shared children underneath
         const vLine = document.createElement("div");
         vLine.className = "connector-v h-4";
         subjectCol.appendChild(vLine);
 
         const partnersRow = document.createElement("div");
         partnersRow.className = "flex flex-nowrap items-start gap-3";
-
         const assignedChildIds = new Set();
 
         partners.forEach(pEntry => {
           const pCol = document.createElement("div");
-          pCol.className =
-            "w-[205px] shrink-0 flex flex-col items-center p-3 rounded-2xl bg-white/60 border border-sage-border/70";
-
+          pCol.className = "w-[205px] shrink-0 flex flex-col items-center p-3 rounded-2xl bg-white/60 border border-sage-border/70";
           pCol.appendChild(renderRelationBadge(pEntry.status, true));
           pCol.appendChild(createNodeCard(pEntry.person, "spouse"));
 
-          const sharedKids = children
-            .filter(k => k.mother_id === pEntry.person.id || k.father_id === pEntry.person.id)
-            .sort(compareByAge);
-
+          const sharedKids = children.filter(k => k.mother_id === pEntry.person.id || k.father_id === pEntry.person.id).sort(compareByAge);
           if (sharedKids.length > 0) {
             const kLine = document.createElement("div");
             kLine.className = "connector-v h-4";
             pCol.appendChild(kLine);
-
             const kLabel = document.createElement("div");
             kLabel.className = "text-[10px] font-semibold uppercase tracking-widest text-slate-400 mb-1.5";
             kLabel.textContent = sharedKids.length > 1 ? "Children" : "Child";
             pCol.appendChild(kLabel);
-
             const kCol = document.createElement("div");
             kCol.className = "w-full flex flex-col gap-2";
             sharedKids.forEach(k => {
@@ -853,36 +865,10 @@
             });
             pCol.appendChild(kCol);
           }
-
           partnersRow.appendChild(pCol);
         });
-
         subjectCol.appendChild(partnersRow);
-
-        // Any children without a second listed parent
-        const soloKids = children.filter(k => !assignedChildIds.has(k.id)).sort(compareByAge);
-        if (soloKids.length > 0) {
-          const sLine = document.createElement("div");
-          sLine.className = "connector-v h-4";
-          subjectCol.appendChild(sLine);
-
-          const sLabel = document.createElement("div");
-          sLabel.className = "text-[10px] font-semibold uppercase tracking-widest text-slate-400 mb-1.5";
-          sLabel.textContent = soloKids.length > 1 ? "Other Children" : "Other Child";
-          subjectCol.appendChild(sLabel);
-
-          const sRow = document.createElement("div");
-          sRow.className = "flex flex-wrap justify-center gap-2";
-          soloKids.forEach(k => {
-            const kw = document.createElement("div");
-            kw.className = "w-[195px]";
-            kw.appendChild(createNodeCard(k, "descendant"));
-            sRow.appendChild(kw);
-          });
-          subjectCol.appendChild(sRow);
-        }
       } else {
-        // Single partner stacked cleanly underneath Subject
         partners.forEach(entry => {
           subjectCol.appendChild(renderRelationBadge(entry.status, true));
           subjectCol.appendChild(createNodeCard(entry.person, "spouse"));
@@ -891,7 +877,7 @@
 
       middleRow.appendChild(subjectCol);
 
-      // Right (younger) siblings
+      // Younger siblings (right)
       rightSiblings.forEach(e => middleRow.appendChild(buildSiblingColumn(e)));
 
       middleScrollWrap.appendChild(middleRow);
