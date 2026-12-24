@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Evans &amp; Findlay Family Tree</title>
-  <script src="config.js"></script>
   <!-- Load Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Load Inter Font -->
@@ -13,6 +12,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <!-- Load PapaParse for safe CSV parsing -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <!-- Load private password configuration -->
+  <script src="config.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -24,6 +25,8 @@
             'forest-hover': '#163a2d',
             sage: '#e6eee9',
             'sage-border': '#c8dad0',
+            leaf: '#cde0d4',
+            'leaf-border': '#6b9a7e',
           }
         }
       }
@@ -305,12 +308,11 @@
   ========================================================== -->
   <script>
     /* =========================================================
-       CONFIGURATION
+       CONFIGURATION (loaded from config.js)
     ========================================================== */
     const SHEET_CSV_URL =
       "https://docs.google.com/spreadsheets/d/e/2PACX-1vR5u9QtM6Yf45huvfqvtlqo-e_lSoD8DSFxCBrXRdCVPesqBOmNoEQWTAVKZQg7tVzBLGSRfoR3TqsF/pub?gid=0&single=true&output=csv";
 
-    // PASTE YOUR 64-CHARACTER SHA-256 PASSWORD HASH HERE:
     const PASSWORD_SHA256 = (window.APP_CONFIG && window.APP_CONFIG.PASSWORD_SHA256) || "";
 
     let PEOPLE = [];
@@ -1015,11 +1017,11 @@
       leftSiblings.forEach(e => mLeft.appendChild(buildSiblingColumn(e)));
 
       const hasMultiplePartners = partners.length > 1;
-      // Selected Subject relationship box uses a richer, more saturated green
+      // Selected Subject relationship box uses a natural, earthy leaf green
       const subjectCol = document.createElement("div");
       subjectCol.className = hasMultiplePartners
-        ? "shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-emerald-100/90 border border-emerald-400/75 shadow-sm"
-        : "w-[225px] shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-emerald-100/90 border border-emerald-400/75 shadow-sm";
+        ? "shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-leaf border border-leaf-border shadow-sm"
+        : "w-[225px] shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-leaf border border-leaf-border shadow-sm";
 
       const subjectCardWrap = document.createElement("div");
       subjectCardWrap.className = hasMultiplePartners ? "w-[215px]" : "w-full";
