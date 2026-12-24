@@ -852,7 +852,7 @@
           container.appendChild(aLabel);
 
           const aRow = document.createElement("div");
-          aRow.className = "flex flex-nowrap justify-center gap-3 mb-12";
+          aRow.className = "flex flex-nowrap justify-center gap-3 mb-16";
           rowPeople.forEach(anc => {
             const wrap = document.createElement("div");
             wrap.className = genDepth >= 3 ? "w-[175px] shrink-0" : "w-[185px] shrink-0";
@@ -871,7 +871,7 @@
 
         const parentIds = new Set(parents.map(p => p.id));
         const pGrid = document.createElement("div");
-        pGrid.className = "axis-grid items-center mb-12";
+        pGrid.className = "axis-grid items-center mb-16";
 
         const pLeft = document.createElement("div");
         pLeft.className = "flex items-center justify-end gap-2 pr-2";
