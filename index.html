@@ -676,19 +676,27 @@ function getGreatGrandparents(person) {
     // =========================================================
     // SCROLL STAGE TO DEAD-CENTER THE SUBJECT
     // =========================================================
-    function centerStageScroll() {
+    function centerStageScroll(smooth = false) {
       const stageScroll = document.getElementById("stage-scroll");
       const subjectEl = document.getElementById("subject-anchor");
       if (!stageScroll || !subjectEl) return;
 
+      // Horizontal centering inside the scrolling stage
       const stageRect = stageScroll.getBoundingClientRect();
       const subjRect = subjectEl.getBoundingClientRect();
       const subjCenterInStage = (subjRect.left - stageRect.left) + stageScroll.scrollLeft + (subjRect.width / 2);
-      const targetScrollLeft = subjCenterInStage - (stageScroll.clientWidth / 2);
+      const targetScrollLeft = Math.max(0, subjCenterInStage - (stageScroll.clientWidth / 2));
 
-      stageScroll.scrollLeft = Math.max(0, targetScrollLeft);
+      // Vertical centering in the browser viewport
+      const headerHeight = 64; // matches h-16 sticky header
+      const subjCenterInPage = subjRect.top + window.scrollY + (subjRect.height / 2);
+      const visibleHeight = window.innerHeight - headerHeight;
+      const targetScrollTop = Math.max(0, subjCenterInPage - headerHeight - (visibleHeight / 2));
+
+      stageScroll.scrollTo({ left: targetScrollLeft, behavior: smooth ? "smooth" : "auto" });
+      window.scrollTo({ top: targetScrollTop, behavior: smooth ? "smooth" : "auto" });
     }
-
+    
     // =========================================================
     // RENDER HOURGLASS (Synchronized Axis Grid)
     // =========================================================
