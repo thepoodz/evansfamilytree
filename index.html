@@ -1062,51 +1062,58 @@
       mGrid.appendChild(mRight);
       container.appendChild(mGrid);
 
-      // 4 & 5. CHILDREN + PARTNERS + GRANDCHILDREN
+      // 4+. DYNAMIC DESCENDANT GENERATIONS (Every generation down gets its own row)
       if (!useMultiPartnerLayout && children.length > 0) {
-        const cLabel = document.createElement("div");
-        cLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mt-12 mb-3";
-        cLabel.textContent = children.length > 1 ? "Children & Families" : "Child & Family";
-        container.appendChild(cLabel);
+        let currentGen = children.slice().sort(compareByAge);
+        let genDepth = 1;
+        const visitedDesc = new Set([subject.id]);
 
-        const branchesRow = document.createElement("div");
-        branchesRow.className = "flex flex-nowrap items-start justify-center gap-4";
+        while (currentGen.length > 0) {
+          // Track who we've already rendered so loops never happen
+          currentGen.forEach(p => visitedDesc.add(p.id));
 
-        children.forEach(child => {
-          const childPartners = getPartnerEntries(child);
-          const childKids = getChildren(child).slice().sort(compareByAge);
+          const genLabel = document.createElement("div");
+          genLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mt-12 mb-3";
+          genLabel.textContent = getGenerationLabel(genDepth, false, currentGen.length);
+          container.appendChild(genLabel);
 
-          const branch = document.createElement("div");
-          branch.className =
-            "w-[220px] shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-white/70 border border-slate-200/80 shadow-xs";
+          const genRow = document.createElement("div");
+          genRow.className = "flex flex-nowrap items-start justify-center gap-4";
 
-          branch.appendChild(createNodeCard(child, "descendant"));
+          const nextGen = [];
+          const nextSeen = new Set();
 
-          childPartners.forEach(entry => {
-            branch.appendChild(renderRelationBadge(entry.status, true));
-            branch.appendChild(createNodeCard(entry.person, "spouse"));
+          currentGen.forEach(person => {
+            const pPartners = getPartnerEntries(person);
+
+            // Card unit: descendant + their partner(s) stacked together
+            const unit = document.createElement("div");
+            unit.className =
+              "w-[210px] shrink-0 flex flex-col items-center p-3 rounded-3xl bg-white/70 border border-slate-200/80 shadow-xs";
+
+            unit.appendChild(createNodeCard(person, "descendant"));
+            pPartners.forEach(entry => {
+              unit.appendChild(renderRelationBadge(entry.status, true));
+              unit.appendChild(createNodeCard(entry.person, "spouse"));
+            });
+
+            genRow.appendChild(unit);
+
+            // Collect this person's kids for the NEXT generation row
+            getChildren(person)
+              .sort(compareByAge)
+              .forEach(k => {
+                if (!visitedDesc.has(k.id) && !nextSeen.has(k.id)) {
+                  nextSeen.add(k.id);
+                  nextGen.push(k);
+                }
+              });
           });
 
-          if (childKids.length > 0) {
-            const branchVLine = document.createElement("div");
-            branchVLine.className = "connector-v h-5";
-            branch.appendChild(branchVLine);
-
-            const kidsLabel = document.createElement("div");
-            kidsLabel.className = "text-[10px] font-semibold uppercase tracking-widest text-slate-400 mb-2";
-            kidsLabel.textContent = childKids.length > 1 ? "Grandchildren" : "Grandchild";
-            branch.appendChild(kidsLabel);
-
-            const kidsCol = document.createElement("div");
-            kidsCol.className = "w-full flex flex-col gap-2";
-            childKids.forEach(gk => kidsCol.appendChild(createNodeCard(gk, "descendant")));
-            branch.appendChild(kidsCol);
-          }
-
-          branchesRow.appendChild(branch);
-        });
-
-        container.appendChild(branchesRow);
+          container.appendChild(genRow);
+          currentGen = nextGen;
+          genDepth++;
+        }
       }
 
       // Draw multi-branch SVG lines, then center viewport horizontally & vertically on Subject
