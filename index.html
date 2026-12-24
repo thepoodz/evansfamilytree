@@ -1194,7 +1194,6 @@ function getGreatGrandparents(person) {
     function centerOnPerson(personId) {
       closeProfileDrawer();
       renderHourglass(personId);
-      window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
     document.getElementById("drawer-backdrop").addEventListener("click", closeProfileDrawer);
