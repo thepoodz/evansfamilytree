@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Evans &amp; Findlay Family Tree</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Load PapaParse for safe CSV parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <!-- Load Panzoom for map-style panning, momentum & pinch-to-zoom -->
+  <script src="https://unpkg.com/panzoom@9.4.3/dist/panzoom.min.js"></script>
+  <!-- Custom styles -->
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Load private password configuration -->
+  <script src="config.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            canvas: '#f8f7f4',
+            forest: '#1f4e3d',
+            'forest-hover': '#163a2d',
+            'forest-soft': '#4f7a68',
+            'forest-soft-border': '#3f6454',
+            sage: '#e6eee9',
+            'sage-border': '#c8dad0',
+            leaf: '#cde0d4',
+            'leaf-border': '#6b9a7e',
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="h-[100dvh] flex flex-col overflow-hidden">
+
+  <!-- LOCK SCREEN -->
+  <div id="lock-screen" class="fixed inset-0 z-50 bg-[#f8f7f4] flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200/80 p-8 sm:p-10 text-center">
+      <div class="w-16 h-16 mx-auto mb-5 rounded-2xl bg-sage text-forest flex items-center justify-center shadow-inner">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+      </div>
+      <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Evans &amp; Findlay Family Tree</h1>
+      <p class="mt-2 text-sm text-slate-500">Enter the family password to unlock this browser. You’ll only need to do this once.</p>
+
+      <form id="login-form" class="mt-6 space-y-4">
+        <div class="text-left">
+          <label for="password-input" class="sr-only">Password</label>
+          <input
+            id="password-input"
+            type="password"
+            placeholder="Enter password..."
+            autocomplete="current-password"
+            class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-forest/40 focus:border-forest text-slate-900 bg-slate-50/50 transition"
+          />
+          <p id="login-error" class="hidden mt-2 text-xs font-medium text-rose-600">Incorrect password. Please try again.</p>
+        </div>
+        <button
+          type="submit"
+          class="w-full py-3 px-4 rounded-xl bg-forest hover:bg-forest-hover text-white font-semibold shadow-sm transition cursor-pointer"
+        >
+          Unlock Family Tree
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN APP SHELL -->
+  <div id="app" class="hidden flex-col h-[100dvh] overflow-hidden">
+    <!-- Top Header -->
+    <header class="shrink-0 z-30 bg-forest text-white border-b border-forest-hover shadow-sm">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 shrink-0">
+          <div class="w-9 h-9 rounded-xl bg-white/15 text-white border border-white/20 flex items-center justify-center shrink-0 shadow-sm">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-6m0 0l-4-4m4 4l4-4M12 15V3m0 0L8 7m4-4l4 4" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base font-bold text-white truncate leading-tight">Evans &amp; Findlay</h1>
+            <p id="header-count" class="text-[11px] text-white/75 truncate leading-tight">Loading...</p>
+          </div>
+        </div>
+
+        <div class="relative shrink-0">
+          <button
+            id="menu-btn"
+            type="button"
+            aria-label="Open menu"
+            aria-expanded="false"
+            class="p-2 rounded-xl text-white hover:bg-white/15 transition cursor-pointer"
+          >
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+
+          <div
+            id="header-menu"
+            class="hidden absolute right-0 mt-2 w-60 rounded-2xl bg-forest-hover border border-white/15 shadow-2xl p-2 z-40 space-y-1"
+          >
+            <div class="px-2.5 pt-1.5 pb-1">
+              <label for="width-select" class="block text-[10px] uppercase tracking-wider font-semibold text-white/60 mb-1.5">View Width</label>
+              <select
+                id="width-select"
+                aria-label="Tree width level"
+                class="w-full py-2 pl-2.5 pr-6 text-xs font-medium rounded-xl bg-white/15 hover:bg-white/20 text-white border border-white/20 focus:border-white focus:outline-none focus:ring-2 focus:ring-white/30 transition cursor-pointer"
+              >
+                <option value="0" class="text-slate-900 bg-white">Width: Core (0)</option>
+                <option value="1" class="text-slate-900 bg-white">Width: Extended (1)</option>
+                <option value="2" class="text-slate-900 bg-white">Width: Cousins (2)</option>
+              </select>
+            </div>
+
+            <div class="h-px bg-white/10 my-1"></div>
+
+            <button
+              id="refresh-btn"
+              type="button"
+              class="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-white/90 hover:text-white hover:bg-white/15 transition flex items-center gap-2.5 cursor-pointer"
+            >
+              <svg id="refresh-icon" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span>Sync from Google Sheets</span>
+            </button>
+
+            <button
+              id="lock-btn"
+              type="button"
+              class="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-white/90 hover:text-white hover:bg-white/15 transition flex items-center gap-2.5 cursor-pointer"
+            >
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              <span>Lock Tree</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Map Stage -->
+    <main class="flex-1 w-full flex flex-col overflow-hidden relative">
+      <div id="loading-state" class="w-full max-w-md mx-auto py-20 flex flex-col items-center justify-center text-center px-4">
+        <div class="w-10 h-10 border-4 border-sage border-t-forest rounded-full animate-spin mb-4"></div>
+        <p class="text-sm font-medium text-slate-700">Loading family tree from Google Sheets…</p>
+        <p class="text-xs text-slate-400 mt-1">Fetching live records</p>
+      </div>
+
+      <div id="error-state" class="hidden w-full max-w-md mx-auto bg-white rounded-3xl border border-rose-200 p-8 text-center shadow-sm my-10">
+        <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <h2 class="text-base font-bold text-slate-900">Couldn’t load Google Sheet</h2>
+        <p id="error-message" class="mt-2 text-xs text-slate-500 leading-relaxed"></p>
+        <button
+          id="retry-btn"
+          type="button"
+          class="mt-5 px-5 py-2.5 rounded-xl bg-forest hover:bg-forest-hover text-white text-xs font-semibold transition cursor-pointer"
+        >
+          Retry Loading
+        </button>
+      </div>
+
+      <div id="map-viewport" class="hidden">
+        <div id="hourglass-container"></div>
+      </div>
+    </main>
+
+    <!-- Bottom Bar -->
+    <div id="bottom-bar" class="hidden shrink-0 z-30 bg-forest-soft text-white border-t border-forest-soft-border shadow-[0_-4px_20px_rgba(31,78,61,0.12)]">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+        <button
+          id="recenter-name-btn"
+          type="button"
+          title="Tap to re-center on current subject"
+          class="flex items-center gap-2 min-w-0 text-left px-2.5 py-1.5 -ml-2.5 rounded-xl hover:bg-white/15 transition cursor-pointer"
+        >
+          <span class="w-2 h-2 rounded-full bg-emerald-200 shrink-0"></span>
+          <span class="text-xs sm:text-sm text-white/80 shrink-0">Centred on:</span>
+          <strong id="focus-label" class="text-xs sm:text-sm font-semibold text-white truncate">—</strong>
+        </button>
+
+        <button
+          id="open-search-btn"
+          type="button"
+          aria-label="Search people"
+          class="px-3.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs sm:text-sm font-medium flex items-center gap-1.5 transition shrink-0 cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <span>Search</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Search Popup -->
+    <div id="search-backdrop" class="hidden fixed inset-0 z-40 bg-slate-900/30 backdrop-blur-[1px] animate-fade-in"></div>
+    <div
+      id="search-popup"
+      class="hidden fixed inset-x-3 sm:inset-x-auto sm:right-6 bottom-16 z-50 sm:w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden"
+    >
+      <div class="p-3 border-b border-slate-100 flex items-center gap-2">
+        <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input
+          id="search-input"
+          type="text"
+          placeholder="Jump to person..."
+          autocomplete="off"
+          class="flex-1 text-sm text-slate-900 placeholder-slate-400 focus:outline-none bg-transparent"
+        />
+        <button
+          id="close-search-btn"
+          type="button"
+          aria-label="Close search"
+          class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div id="search-results" class="max-h-72 overflow-y-auto py-1.5"></div>
+    </div>
+  </div>
+
+  <!-- PROFILE DRAWER -->
+  <div id="drawer-backdrop" class="hidden fixed inset-0 z-40 bg-slate-900/35 backdrop-blur-[2px] animate-fade-in"></div>
+  <aside
+    id="profile-drawer"
+    class="fixed z-50 bg-white shadow-2xl border-slate-200 transition-transform duration-300 ease-out flex flex-col
+           inset-x-0 bottom-0 max-h-[88vh] rounded-t-3xl border-t translate-y-full
+           sm:inset-y-0 sm:left-auto sm:right-0 sm:w-full sm:max-w-md sm:max-h-full sm:rounded-none sm:rounded-l-3xl sm:border-t-0 sm:border-l sm:translate-y-0 sm:translate-x-full"
+    aria-hidden="true"
+  >
+    <div class="sm:hidden pt-3 pb-1 flex justify-center">
+      <div class="w-10 h-1 rounded-full bg-slate-300"></div>
+    </div>
+    <div id="drawer-content" class="flex-1 overflow-y-auto p-6 sm:p-8"></div>
+    <div id="drawer-footer" class="p-4 sm:p-6 border-t border-slate-100 bg-slate-50/70"></div>
+  </aside>
+
+  <!-- Load modular app scripts -->
+  <script src="data.js"></script>
+  <script src="tree.js"></script>
+
+  <!-- App UI wiring (State, Drawer, Search, Menu, Password Gate) -->
+  <script>
+    const PASSWORD_SHA256 = (window.APP_CONFIG && window.APP_CONFIG.PASSWORD_SHA256) || "";
+    let currentSubjectId = "p01";
+    let activeDrawerPersonId = null;
+    let treeWidthLevel = Number(localStorage.getItem("familyTreeWidthLevel") || 0);
+
+    async function sha256(text) {
+      if (window.crypto && window.crypto.subtle) {
+        const msgBuffer = new TextEncoder().encode(text);
+        const hashBuffer = await crypto.subtle.digest("SHA-256", msgBuffer);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+      }
+      return null;
+    }
+
+    // Re-draw lines & re-center only when window WIDTH changes
+    let lastWindowWidth = window.innerWidth;
+    window.addEventListener("resize", () => {
+      if (PEOPLE.length === 0) return;
+      const widthChanged = window.innerWidth !== lastWindowWidth;
+      lastWindowWidth = window.innerWidth;
+      if (widthChanged) {
+        drawConnectorLines();
+        centerOnSubject(false);
+      }
+    });
+
+    // PROFILE DRAWER
+    function relationChip(person, subtitle = "") {
+      return `
+        <button
+          type="button"
+          onclick="openProfileDrawer('${person.id}')"
+          class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-sage hover:text-forest text-xs font-medium text-slate-700 transition cursor-pointer"
+        >
+          <span class="w-5 h-5 rounded-full bg-white text-[10px] font-bold flex items-center justify-center border border-slate-200">${initials(person)}</span>
+          <span>${fullName(person)}</span>
+          ${subtitle ? `<span class="text-[10px] text-slate-400">(${subtitle})</span>` : ""}
+        </button>
+      `;
+    }
+
+    function openProfileDrawer(personId) {
+      const person = getPerson(personId);
+      if (!person) return;
+      activeDrawerPersonId = person.id;
+
+      const parents = getParents(person);
+      const partners = getPartnerEntries(person);
+      const siblingEntries = getSiblingEntries(person);
+      const childEntries = getChildEntries(person);
+
+      const content = document.getElementById("drawer-content");
+      const footer = document.getElementById("drawer-footer");
+
+      content.innerHTML = `
+        <div class="flex items-start justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <div class="w-16 h-16 rounded-2xl flex items-center justify-center text-xl font-bold shrink-0 ${person.id === currentSubjectId ? "bg-forest text-white" : avatarPalette(person.id)}">
+              ${initials(person)}
+            </div>
+            <div>
+              <h2 class="text-xl font-bold text-slate-900 leading-tight">${fullName(person)}</h2>
+              ${person.maiden_name ? `<p class="text-sm text-slate-500 italic">née ${person.maiden_name}</p>` : ""}
+              ${person.occupation ? `<span class="inline-block mt-1.5 px-2.5 py-0.5 rounded-full bg-sage text-forest text-xs font-medium">${person.occupation}</span>` : ""}
+            </div>
+          </div>
+          <button
+            type="button"
+            onclick="closeProfileDrawer()"
+            class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+            aria-label="Close"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="mt-6 grid grid-cols-1 gap-3 text-sm">
+          ${(person.birth_date || person.birth_place) ? `
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-0.5">Born</div>
+              <div class="text-slate-800 font-medium">
+                ${person.birth_date ? formatDateNice(person.birth_date) : "Date unknown"}
+                ${person.birth_place ? `<span class="text-slate-500 font-normal"> &middot; ${person.birth_place}</span>` : ""}
+              </div>
+            </div>
+          ` : ""}
+          ${(person.death_date || person.death_place) ? `
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-0.5">Passed Away</div>
+              <div class="text-slate-800 font-medium">
+                ${person.death_date ? formatDateNice(person.death_date) : "Date unknown"}
+                ${person.death_place ? `<span class="text-slate-500 font-normal"> &middot; ${person.death_place}</span>` : ""}
+              </div>
+            </div>
+          ` : ""}
+          ${person.bio ? `
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-1">Bio</div>
+              <p class="text-slate-700 leading-relaxed">${person.bio}</p>
+            </div>
+          ` : ""}
+          ${person.notes ? `
+            <div class="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/60">
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-amber-700 mb-1">Notes</div>
+              <p class="text-amber-900/90 leading-relaxed">${person.notes}</p>
+            </div>
+          ` : ""}
+        </div>
+
+        <div class="mt-6 space-y-4">
+          ${parents.length ? `
+            <div>
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-2">Parents</div>
+              <div class="flex flex-wrap gap-2">${parents.map(p => relationChip(p)).join("")}</div>
+            </div>
+          ` : ""}
+          ${partners.length ? `
+            <div>
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-2">Partners</div>
+              <div class="flex flex-wrap gap-2">${partners.map(e => relationChip(e.person, e.status === "married" ? "" : e.status)).join("")}</div>
+            </div>
+          ` : ""}
+          ${siblingEntries.length ? `
+            <div>
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-2">Siblings</div>
+              <div class="flex flex-wrap gap-2">${siblingEntries.map(e => relationChip(e.person, e.type === "stepsibling" ? "step" : e.type === "halfsibling" ? "half" : "")).join("")}</div>
+            </div>
+          ` : ""}
+          ${childEntries.length ? `
+            <div>
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-2">Children</div>
+              <div class="flex flex-wrap gap-2">${childEntries.map(e => relationChip(e.person, e.type === "stepchild" ? "step" : "")).join("")}</div>
+            </div>
+          ` : ""}
+        </div>
+
+        <div class="mt-6 pt-4 border-t border-slate-100 text-[11px] text-slate-400 flex justify-between">
+          <span>Record ID: <code class="font-mono text-slate-500">${person.id}</code></span>
+        </div>
+      `;
+
+      const isAlreadySubject = person.id === currentSubjectId;
+      footer.innerHTML = isAlreadySubject
+        ? `<div class="w-full py-3 px-4 rounded-xl bg-sage text-forest font-semibold text-sm text-center">Currently centred on ${person.first_name}</div>`
+        : `<button
+            type="button"
+            onclick="centerOnPerson('${person.id}')"
+            class="w-full py-3 px-4 rounded-xl bg-forest hover:bg-forest-hover text-white font-semibold text-sm shadow-sm transition cursor-pointer flex items-center justify-center gap-2"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v8m-4-4h8m5-4a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            Center Hourglass on ${person.first_name}
+          </button>`;
+
+      const backdrop = document.getElementById("drawer-backdrop");
+      const drawer = document.getElementById("profile-drawer");
+      backdrop.classList.remove("hidden");
+      drawer.setAttribute("aria-hidden", "false");
+      requestAnimationFrame(() => {
+        drawer.classList.remove("translate-y-full", "sm:translate-x-full");
+      });
+    }
+
+    function closeProfileDrawer() {
+      const backdrop = document.getElementById("drawer-backdrop");
+      const drawer = document.getElementById("profile-drawer");
+      drawer.classList.add("translate-y-full", "sm:translate-x-full");
+      drawer.setAttribute("aria-hidden", "true");
+      setTimeout(() => backdrop.classList.add("hidden"), 250);
+    }
+
+    function centerOnPerson(personId) {
+      closeProfileDrawer();
+      renderHourglass(personId);
+    }
+
+    document.getElementById("drawer-backdrop").addEventListener("click", closeProfileDrawer);
+
+    // BOTTOM BAR: RE-CENTER & SEARCH POPUP
+    document.getElementById("recenter-name-btn").addEventListener("click", () => {
+      if (PEOPLE.length === 0) return;
+      centerOnSubject(true);
+    });
+
+    const openSearchBtn = document.getElementById("open-search-btn");
+    const closeSearchBtn = document.getElementById("close-search-btn");
+    const searchBackdrop = document.getElementById("search-backdrop");
+    const searchPopup = document.getElementById("search-popup");
+    const searchInput = document.getElementById("search-input");
+    const searchResults = document.getElementById("search-results");
+
+    function renderSearchList(query) {
+      const q = query.trim().toLowerCase();
+      const matches = q
+        ? PEOPLE.filter(p =>
+            `${p.first_name} ${p.last_name} ${p.maiden_name} ${p.occupation}`.toLowerCase().includes(q)
+          )
+        : PEOPLE;
+
+      if (matches.length === 0) {
+        searchResults.innerHTML = `<div class="px-4 py-3 text-xs text-slate-400">No matches found</div>`;
+      } else {
+        searchResults.innerHTML = matches
+          .map(
+            p => `
+            <button
+              type="button"
+              data-id="${p.id}"
+              class="w-full px-3.5 py-2 text-left hover:bg-sage/60 flex items-center gap-2.5 transition cursor-pointer"
+            >
+              <span class="w-7 h-7 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 ${avatarPalette(p.id)}">${initials(p)}</span>
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-slate-800 truncate">${fullName(p)}</div>
+                <div class="text-[11px] text-slate-400 truncate">${lifespan(p) || p.occupation || p.id}</div>
+              </div>
+            </button>
+          `
+          )
+          .join("");
+
+        searchResults.querySelectorAll("button").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const id = btn.getAttribute("data-id");
+            closeSearchPopup();
+            renderHourglass(id);
+          });
+        });
+      }
+    }
+
+    function openSearchPopup() {
+      headerMenu.classList.add("hidden");
+      menuBtn.setAttribute("aria-expanded", "false");
+      searchInput.value = "";
+      renderSearchList("");
+      searchBackdrop.classList.remove("hidden");
+      searchPopup.classList.remove("hidden");
+      setTimeout(() => searchInput.focus(), 50);
+    }
+
+    function closeSearchPopup() {
+      searchBackdrop.classList.add("hidden");
+      searchPopup.classList.add("hidden");
+    }
+
+    openSearchBtn.addEventListener("click", openSearchPopup);
+    closeSearchBtn.addEventListener("click", closeSearchPopup);
+    searchBackdrop.addEventListener("click", closeSearchPopup);
+    searchInput.addEventListener("input", () => renderSearchList(searchInput.value));
+
+    // HEADER DROPDOWN MENU
+    const menuBtn = document.getElementById("menu-btn");
+    const headerMenu = document.getElementById("header-menu");
+    const widthSelect = document.getElementById("width-select");
+
+    menuBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      const isHidden = headerMenu.classList.toggle("hidden");
+      menuBtn.setAttribute("aria-expanded", String(!isHidden));
+    });
+
+    document.addEventListener("click", e => {
+      if (!headerMenu.contains(e.target) && !menuBtn.contains(e.target)) {
+        headerMenu.classList.add("hidden");
+        menuBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+
+    function setWidthLevel(val) {
+      treeWidthLevel = Number(val) || 0;
+      localStorage.setItem("familyTreeWidthLevel", String(treeWidthLevel));
+      if (widthSelect) widthSelect.value = String(treeWidthLevel);
+      if (PEOPLE.length > 0) {
+        renderHourglass(currentSubjectId);
+      }
+    }
+
+    if (widthSelect) {
+      widthSelect.value = String(treeWidthLevel);
+      widthSelect.addEventListener("change", e => {
+        setWidthLevel(e.target.value);
+        headerMenu.classList.add("hidden");
+        menuBtn.setAttribute("aria-expanded", "false");
+      });
+    }
+
+    document.getElementById("refresh-btn").addEventListener("click", () => {
+      headerMenu.classList.add("hidden");
+      menuBtn.setAttribute("aria-expanded", "false");
+      loadFamilyData(true);
+    });
+
+    document.getElementById("retry-btn").addEventListener("click", () => loadFamilyData(true));
+
+    // PASSWORD GATE
+    const lockScreen = document.getElementById("lock-screen");
+    const appShell = document.getElementById("app");
+    const loginForm = document.getElementById("login-form");
+    const passwordInput = document.getElementById("password-input");
+    const loginError = document.getElementById("login-error");
+
+    function unlockApp() {
+      lockScreen.classList.add("hidden");
+      appShell.classList.remove("hidden");
+      appShell.classList.add("flex");
+      if (PEOPLE.length === 0) {
+        loadFamilyData(false);
+      } else {
+        renderHourglass(currentSubjectId);
+      }
+    }
+
+    function lockApp() {
+      headerMenu.classList.add("hidden");
+      menuBtn.setAttribute("aria-expanded", "false");
+      localStorage.removeItem("familyTreeUnlocked");
+      passwordInput.value = "";
+      loginError.classList.add("hidden");
+      appShell.classList.add("hidden");
+      appShell.classList.remove("flex");
+      lockScreen.classList.remove("hidden");
+    }
+
+    document.getElementById("lock-btn").addEventListener("click", lockApp);
+
+    loginForm.addEventListener("submit", async e => {
+      e.preventDefault();
+      const entered = passwordInput.value;
+      const hash = await sha256(entered);
+      const isValid = hash === PASSWORD_SHA256.trim().toLowerCase();
+
+      if (isValid) {
+        localStorage.setItem("familyTreeUnlocked", "true");
+        loginError.classList.add("hidden");
+        unlockApp();
+      } else {
+        loginError.classList.remove("hidden");
+        passwordInput.select();
+      }
+    });
+
+    if (localStorage.getItem("familyTreeUnlocked") === "true") {
+      unlockApp();
+    }
+  </script>
+</body>
+</html>
