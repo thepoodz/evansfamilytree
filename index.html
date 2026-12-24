@@ -589,6 +589,11 @@
       return list;
     }
 
+    function isActivePartnerStatus(status) {
+      const s = (status || "married").trim().toLowerCase();
+      return !["div", "divorced", "sep", "separated"].includes(s);
+    }
+
     // Detects full siblings, half-siblings (sharing exactly 1 biological parent), and step-siblings
     function getSiblingEntries(person) {
       if (!person) return [];
@@ -612,15 +617,18 @@
         });
       }
 
+      // Only pull step-siblings from CURRENT/ACTIVE partners (ignore divorced/separated exes)
       getParents(person).forEach(parent => {
-        getPartnerEntries(parent).forEach(entry => {
-          getChildren(entry.person).forEach(stepChild => {
-            if (!seen.has(stepChild.id)) {
-              seen.add(stepChild.id);
-              result.push({ person: stepChild, type: "stepsibling", via: entry.person });
-            }
+        getPartnerEntries(parent)
+          .filter(entry => isActivePartnerStatus(entry.status))
+          .forEach(entry => {
+            getChildren(entry.person).forEach(stepChild => {
+              if (!seen.has(stepChild.id)) {
+                seen.add(stepChild.id);
+                result.push({ person: stepChild, type: "stepsibling", via: entry.person });
+              }
+            });
           });
-        });
       });
 
       return result;
@@ -631,7 +639,7 @@
       return PEOPLE.filter(p => p.mother_id === person.id || p.father_id === person.id);
     }
 
-    // Returns both biological children and step-children (via partners/spouses)
+    // Returns biological children and step-children (only via active partners/spouses)
     function getChildEntries(person) {
       if (!person) return [];
       const result = [];
@@ -644,30 +652,18 @@
         }
       });
 
-      getPartnerEntries(person).forEach(entry => {
-        getChildren(entry.person).forEach(stepChild => {
-          if (!seen.has(stepChild.id)) {
-            seen.add(stepChild.id);
-            result.push({ person: stepChild, type: "stepchild", via: entry.person });
-          }
+      getPartnerEntries(person)
+        .filter(entry => isActivePartnerStatus(entry.status))
+        .forEach(entry => {
+          getChildren(entry.person).forEach(stepChild => {
+            if (!seen.has(stepChild.id)) {
+              seen.add(stepChild.id);
+              result.push({ person: stepChild, type: "stepchild", via: entry.person });
+            }
+          });
         });
-      });
 
       return result;
-    }
-
-    function getGenerationLabel(level, isAncestor, count) {
-      if (isAncestor) {
-        if (level === 1) return count > 1 ? "Parents" : "Parent";
-        if (level === 2) return count > 1 ? "Grandparents" : "Grandparent";
-        const greats = "Great-".repeat(level - 2);
-        return count > 1 ? `${greats}Grandparents` : `${greats}Grandparent`;
-      } else {
-        if (level === 1) return count > 1 ? "Children" : "Child";
-        if (level === 2) return count > 1 ? "Grandchildren" : "Grandchild";
-        const greats = "Great-".repeat(level - 2);
-        return count > 1 ? `${greats}Grandchildren` : `${greats}Grandchild`;
-      }
     }
 
     // =========================================================
