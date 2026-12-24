@@ -615,6 +615,7 @@ function getGreatGrandparents(person) {
 
       const wrapper = document.createElement("div");
       wrapper.className = "relative group w-full";
+      wrapper.setAttribute("data-person-id", person.id);
 
       const btn = document.createElement("button");
       btn.type = "button";
