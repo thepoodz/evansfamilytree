@@ -1224,12 +1224,19 @@
     }
 
     // Re-draw lines & re-center gracefully if user resizes the browser window
-    window.addEventListener("resize", () => {
-      if (PEOPLE.length > 0) {
-        drawConnectorLines();
-        centerStageScroll();
-      }
-    });
+    let lastWindowWidth = window.innerWidth;
+
+window.addEventListener("resize", () => {
+  if (PEOPLE.length === 0) return;
+
+  const widthChanged = window.innerWidth !== lastWindowWidth;
+  lastWindowWidth = window.innerWidth;
+
+  if (widthChanged) {
+    drawConnectorLines();
+    centerStageScroll();
+  }
+});
 
     // =========================================================
     // PROFILE DRAWER
