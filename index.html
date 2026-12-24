@@ -1208,10 +1208,10 @@
       }
     });
 
-    document.getElementById("reset-btn").addEventListener("click", () => {
+   document.getElementById("reset-btn").addEventListener("click", () => {
       if (PEOPLE.length === 0) return;
-      renderHourglass(peopleById["p01"] ? "p01" : PEOPLE[0].id);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      renderHourglass(currentSubjectId);
+      requestAnimationFrame(() => centerStageScroll(true));
     });
 
     document.getElementById("refresh-btn").addEventListener("click", () => loadFamilyData(true));
