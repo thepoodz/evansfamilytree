@@ -429,20 +429,18 @@
         maxZoom: 2.2,
         minZoom: 0.35,
         initialZoom: 1,
-        smoothScroll: true,     // Enables natural gliding momentum when flicking
-        bounds: false,
-        zoomDoubleClickSpeed: 1, // Disable double-tap zoom so card taps stay crisp
+        smoothScroll: true,
+        bounds: true,          // Keeps the tree inside the viewport
+        boundsPadding: 0.2,    // Allows slight breathing room past edges without losing the tree
+        zoomDoubleClickSpeed: 1,
         beforeMouseDown: (e) => {
-          // Allow dragging anywhere on the canvas, ignore only inputs/selects
           return e.target.closest("input, select") !== null;
         },
         beforeWheel: (e) => {
-          // Allow scroll wheel inside search popup / profile drawer without zooming map
           return e.target.closest("#profile-drawer, #search-popup") !== null;
         }
       });
 
-      // Track recent drag/pan so lifting finger after a swipe doesn't accidentally open a card
       let dragStartX = 0;
       let dragStartY = 0;
       let wasDragged = false;
@@ -465,41 +463,34 @@
       }, { capture: true });
     }
 
-    function isClickBlockedByDrag() {
-      return Date.now() - lastPanTime < 150;
-    }
-
-    // =========================================================
-    // CENTER CAMERA ON SUBJECT (with optional smooth animation)
-    // =========================================================
     function centerOnSubject(smooth = false) {
       const viewport = document.getElementById("map-viewport");
       const container = document.getElementById("hourglass-container");
       const subjectEl = document.getElementById("subject-anchor");
       if (!viewport || !container || !subjectEl || !pzInstance) return;
 
-      // Measure Subject's unscaled position inside #hourglass-container
+      // Measure subject's exact unscaled center relative to the container
       const prevTransform = pzInstance.getTransform();
-      const targetScale = 1;
-
+      const prevScale = prevTransform.scale || 1;
       const cRect = container.getBoundingClientRect();
       const sRect = subjectEl.getBoundingClientRect();
 
-      const scale = prevTransform.scale || 1;
-      const subjCenterX = (sRect.left - cRect.left + sRect.width / 2) / scale;
-      const subjCenterY = (sRect.top - cRect.top + sRect.height / 2) / scale;
+      const subjCenterX = (sRect.left - cRect.left + sRect.width / 2) / prevScale;
+      const subjCenterY = (sRect.top - cRect.top + sRect.height / 2) / prevScale;
 
       const vpW = viewport.clientWidth;
       const vpH = viewport.clientHeight;
+      const targetScale = 1;
 
       const targetX = vpW / 2 - subjCenterX * targetScale;
       const targetY = vpH / 2 - subjCenterY * targetScale;
 
+      // Snap zoom to 1 first so it never fights with the pan animation on mobile
+      pzInstance.zoomAbs(0, 0, targetScale);
+
       if (smooth) {
-        pzInstance.smoothZoomAbs(vpW / 2, vpH / 2, targetScale);
         pzInstance.smoothMoveTo(targetX, targetY);
       } else {
-        pzInstance.zoomAbs(0, 0, targetScale);
         pzInstance.moveTo(targetX, targetY);
       }
     }
