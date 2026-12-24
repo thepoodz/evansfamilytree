@@ -810,42 +810,51 @@
       const partners = getPartnerEntries(subject);
       const children = getChildren(subject);
 
-      // 0. GREAT-GRANDPARENTS ROW
-      if (greatGrandparents.length > 0) {
-        const ggpLabel = document.createElement("div");
-        ggpLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2";
-        ggpLabel.textContent = "Great-Grandparents";
-        container.appendChild(ggpLabel);
+      // 0+. DYNAMIC ANCESTOR GENERATIONS (Everything above Parents row)
+      if (parents.length > 0) {
+        const ancestorRows = []; // Will store [ [grandparents], [great-grandparents], ... ]
+        let currentAncestors = parents;
+        const visitedAnc = new Set([subject.id, ...parents.map(p => p.id)]);
 
-        const ggpRow = document.createElement("div");
-        ggpRow.className = "flex flex-nowrap justify-center gap-3 mb-12";
-        greatGrandparents.forEach(ggp => {
-          const wrap = document.createElement("div");
-          wrap.className = "w-[175px] shrink-0";
-          wrap.appendChild(createNodeCard(ggp, "ancestor"));
-          ggpRow.appendChild(wrap);
-        });
-        container.appendChild(ggpRow);
+        while (currentAncestors.length > 0) {
+          const nextAnc = [];
+          const nextSeen = new Set();
+          currentAncestors.forEach(person => {
+            getParents(person).forEach(p => {
+              if (!visitedAnc.has(p.id) && !nextSeen.has(p.id)) {
+                nextSeen.add(p.id);
+                nextAnc.push(p);
+              }
+            });
+          });
+          if (nextAnc.length > 0) {
+            ancestorRows.push(nextAnc);
+            nextAnc.forEach(p => visitedAnc.add(p.id));
+          }
+          currentAncestors = nextAnc;
+        }
+
+        // Render oldest generation first (top-down)
+        for (let i = ancestorRows.length - 1; i >= 0; i--) {
+          const rowPeople = ancestorRows[i];
+          const genDepth = i + 2; // i=0 -> Grandparents (2), i=1 -> Great-Grandparents (3)...
+
+          const aLabel = document.createElement("div");
+          aLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2";
+          aLabel.textContent = getGenerationLabel(genDepth, true, rowPeople.length);
+          container.appendChild(aLabel);
+
+          const aRow = document.createElement("div");
+          aRow.className = "flex flex-nowrap justify-center gap-3 mb-12";
+          rowPeople.forEach(anc => {
+            const wrap = document.createElement("div");
+            wrap.className = genDepth >= 3 ? "w-[175px] shrink-0" : "w-[185px] shrink-0";
+            wrap.appendChild(createNodeCard(anc, "ancestor"));
+            aRow.appendChild(wrap);
+          });
+          container.appendChild(aRow);
+        }
       }
-
-      // 1. GRANDPARENTS ROW
-      if (grandparents.length > 0) {
-        const gpLabel = document.createElement("div");
-        gpLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2";
-        gpLabel.textContent = "Grandparents";
-        container.appendChild(gpLabel);
-
-        const gpRow = document.createElement("div");
-        gpRow.className = "flex flex-nowrap justify-center gap-3 mb-12";
-        grandparents.forEach(gp => {
-          const wrap = document.createElement("div");
-          wrap.className = "w-[185px] shrink-0";
-          wrap.appendChild(createNodeCard(gp, "ancestor"));
-          gpRow.appendChild(wrap);
-        });
-        container.appendChild(gpRow);
-      }
-
       // 2. PARENTS ROW (Midpoint between bio parents locked over Subject center via 3-column axis-grid)
       if (parents.length > 0) {
         const pLabel = document.createElement("div");
