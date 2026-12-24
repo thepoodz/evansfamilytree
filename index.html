@@ -1394,7 +1394,6 @@
 
       if (treeWidthLevel >= 1) {
         siblingEntries.forEach(sibEntry => {
-          if (sibEntry.type === "stepsibling") return;
           getChildren(sibEntry.person).forEach(nib => {
             if (!firstGenSeen.has(nib.id)) {
               firstGenSeen.add(nib.id);
