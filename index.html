@@ -172,70 +172,138 @@
   <div id="app" class="hidden flex-col min-h-screen">
 
     <!-- Sticky Header -->
-    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-        <!-- Brand -->
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-9 h-9 rounded-xl bg-forest text-white flex items-center justify-center shrink-0 shadow-sm">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-6m0 0l-4-4m4 4l4-4M12 15V3m0 0L8 7m4-4l4 4" />
-            </svg>
-          </div>
-          <div class="min-w-0">
-            <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">Evans &amp; Findlay</h1>
-            <p id="header-count" class="text-[11px] text-slate-500 hidden sm:block">Family Tree &middot; Loading...</p>
-          </div>
-        </div>
-
-        <!-- Search & Action Controls -->
-        <div class="flex items-center gap-1.5 sm:gap-2">
-          <div class="relative w-32 sm:w-56">
-            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <input
-              id="search-input"
-              type="text"
-              placeholder="Jump to person..."
-              autocomplete="off"
-              class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl bg-slate-100 hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/20 transition"
-            />
-            <div id="search-results" class="hidden absolute right-0 sm:left-0 mt-1.5 w-64 sm:w-full max-h-72 overflow-y-auto bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-40"></div>
-          </div>
-
-          <button
-            id="reset-btn"
-            title="Re-center on current subject"
-            aria-label="Re-center on current subject"
-            class="p-2 rounded-xl text-forest bg-sage hover:bg-sage-border/70 transition flex items-center justify-center shrink-0 cursor-pointer"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-            </svg>
-          </button>
-
-          <button
-            id="refresh-btn"
-            title="Refresh data from Google Sheets"
-            class="p-2 rounded-xl text-slate-500 hover:text-forest hover:bg-sage/60 transition shrink-0 cursor-pointer"
-          >
-            <svg id="refresh-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
-          </button>
-
-          <button
-            id="lock-btn"
-            title="Lock Tree"
-            class="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition shrink-0 cursor-pointer"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
-          </button>
-        </div>
+<header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+    <!-- Brand -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-9 h-9 rounded-xl bg-forest text-white flex items-center justify-center shrink-0 shadow-sm">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-6m0 0l-4-4m4 4l4-4M12 15V3m0 0L8 7m4-4l4 4" />
+        </svg>
       </div>
-    </header>
+      <div class="min-w-0">
+        <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">Evans &amp; Findlay</h1>
+        <p id="header-count" class="text-[11px] text-slate-500 truncate">Family Tree &middot; Loading...</p>
+      </div>
+    </div>
+
+    <!-- Desktop Controls (Hidden on mobile) -->
+    <div class="hidden sm:flex items-center gap-2">
+      <div class="relative w-56">
+        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input
+          id="search-input"
+          type="text"
+          placeholder="Jump to person..."
+          autocomplete="off"
+          class="w-full pl-9 pr-3 py-2 text-sm rounded-xl bg-slate-100 hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/20 transition"
+        />
+        <div id="search-results" class="hidden absolute left-0 mt-1.5 w-full max-h-72 overflow-y-auto bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-40"></div>
+      </div>
+
+      <button
+        id="reset-btn"
+        title="Re-center on current subject"
+        aria-label="Re-center on current subject"
+        class="p-2 rounded-xl text-forest bg-sage hover:bg-sage-border/70 transition flex items-center justify-center shrink-0 cursor-pointer"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+        </svg>
+      </button>
+
+      <button
+        id="refresh-btn"
+        title="Refresh data from Google Sheets"
+        class="p-2 rounded-xl text-slate-500 hover:text-forest hover:bg-sage/60 transition shrink-0 cursor-pointer"
+      >
+        <svg id="refresh-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+      </button>
+
+      <button
+        id="lock-btn"
+        title="Lock Tree"
+        class="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition shrink-0 cursor-pointer"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Mobile Hamburger Button -->
+    <button
+      id="mobile-menu-btn"
+      type="button"
+      aria-label="Toggle menu"
+      class="sm:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition shrink-0 cursor-pointer"
+    >
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+      </svg>
+    </button>
+  </div>
+
+  <!-- Mobile Dropdown Row -->
+  <div id="mobile-menu" class="hidden sm:hidden border-t border-slate-200/80 bg-white px-4 py-3">
+    <div class="flex items-center gap-2">
+      <!-- Mobile Search -->
+      <div class="relative flex-1">
+        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input
+          id="mobile-search-input"
+          type="text"
+          placeholder="Jump to person..."
+          autocomplete="off"
+          class="w-full pl-9 pr-3 py-2 text-sm rounded-xl bg-slate-100 focus:bg-white border border-transparent focus:border-forest/40 focus:outline-none focus:ring-2 focus:ring-forest/20 transition"
+        />
+        <div id="mobile-search-results" class="hidden absolute left-0 right-0 mt-1.5 max-h-64 overflow-y-auto bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-40"></div>
+      </div>
+
+      <!-- Home / Re-center -->
+      <button
+        id="mobile-reset-btn"
+        title="Re-center"
+        aria-label="Re-center on current subject"
+        class="p-2.5 rounded-xl text-forest bg-sage hover:bg-sage-border/70 transition shrink-0 cursor-pointer"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+        </svg>
+      </button>
+
+      <!-- Sync / Refresh -->
+      <button
+        id="mobile-refresh-btn"
+        title="Sync"
+        aria-label="Refresh data from Google Sheets"
+        class="p-2.5 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 transition shrink-0 cursor-pointer"
+      >
+        <svg id="mobile-refresh-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+      </button>
+
+      <!-- Lock -->
+      <button
+        id="mobile-lock-btn"
+        title="Lock"
+        aria-label="Lock Tree"
+        class="p-2.5 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 transition shrink-0 cursor-pointer"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
 
     <!-- Main Hourglass Stage -->
     <main class="flex-1 w-full flex flex-col items-center overflow-hidden">
