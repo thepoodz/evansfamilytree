@@ -433,16 +433,28 @@
         bounds: true,
         boundsPadding: 0.2,
         zoomDoubleClickSpeed: 1,
-        // Critical for mobile: stop panzoom from calling preventDefault() on touchstart
-        // so card and bullseye tap/click events still fire normally
-        onTouch: () => false,
+        // Let clicks/taps on buttons, cards, and inputs work normally on desktop
         beforeMouseDown: (e) => {
-          return e.target.closest("input, select") !== null;
+          if (e.target.closest("button, a, input, select")) {
+            return true; // Tell panzoom to IGNORE this event so the button works
+          }
+          return false;
+        },
+        // Let taps on buttons, cards, and inputs work normally on mobile
+        onTouch: (e) => {
+          if (e.target.closest("button, a, input, select")) {
+            return false; // Tell panzoom NOT to call preventDefault() so tap fires
+          }
+          return true;
         },
         beforeWheel: (e) => {
           return e.target.closest("#profile-drawer, #search-popup") !== null;
         }
       });
+
+      // Remove the old pointerup click-blocker since panzoom now ignores buttons directly
+      lastPanTime = 0;
+    }
 
       let dragStartX = 0;
       let dragStartY = 0;
