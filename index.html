@@ -35,7 +35,6 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Smooth card transitions */
     .node-card {
       transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, border-color 0.2s ease;
     }
@@ -44,7 +43,6 @@
       box-shadow: 0 10px 25px -5px rgba(31, 78, 61, 0.12), 0 8px 10px -6px rgba(31, 78, 61, 0.08);
     }
 
-    /* Faded sibling column effect */
     .sibling-branch {
       opacity: 0.6;
       transition: opacity 0.2s ease;
@@ -54,7 +52,6 @@
       opacity: 1;
     }
 
-    /* Hide scrollbar cleanly on horizontal strips */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -79,6 +76,15 @@
 
     .subject-ring {
       box-shadow: 0 0 0 3px rgba(31, 78, 61, 0.15), 0 8px 20px -4px rgba(31, 78, 61, 0.18);
+    }
+
+    /* Locked 3-column symmetry grid: keeps Subject & Parents midpoint dead-center regardless of uneven siblings */
+    .axis-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: start;
+      width: max-content;
+      min-width: 100%;
     }
   </style>
 </head>
@@ -142,7 +148,6 @@
 
         <!-- Search & Action Controls -->
         <div class="flex items-center gap-1.5 sm:gap-2">
-          <!-- Jump to person search -->
           <div class="relative w-32 sm:w-56">
             <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -157,7 +162,6 @@
             <div id="search-results" class="hidden absolute right-0 sm:left-0 mt-1.5 w-64 sm:w-full max-h-72 overflow-y-auto bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-40"></div>
           </div>
 
-          <!-- Reset to Bryan -->
           <button
             id="reset-btn"
             title="Reset to Bryan (p01)"
@@ -169,7 +173,6 @@
             <span class="hidden md:inline">Bryan</span>
           </button>
 
-          <!-- Refresh Data -->
           <button
             id="refresh-btn"
             title="Refresh data from Google Sheets"
@@ -180,7 +183,6 @@
             </svg>
           </button>
 
-          <!-- Lock button -->
           <button
             id="lock-btn"
             title="Lock Tree"
@@ -195,9 +197,9 @@
     </header>
 
     <!-- Main Hourglass Stage -->
-    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 flex flex-col items-center">
+    <main class="flex-1 w-full py-8 sm:py-12 flex flex-col items-center overflow-hidden">
       <!-- Breadcrumb / Status pill -->
-      <div id="focus-pill" class="hidden mb-6 flex-wrap items-center justify-center gap-2 text-xs text-slate-500">
+      <div id="focus-pill" class="hidden mb-6 flex-wrap items-center justify-center gap-2 text-xs text-slate-500 px-4">
         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200/80 shadow-xs">
           <span class="w-2 h-2 rounded-full bg-forest"></span>
           Centered on <strong id="focus-label" class="text-slate-800 font-semibold">—</strong>
@@ -206,14 +208,14 @@
       </div>
 
       <!-- Loading State -->
-      <div id="loading-state" class="w-full max-w-md py-20 flex flex-col items-center justify-center text-center">
+      <div id="loading-state" class="w-full max-w-md py-20 flex flex-col items-center justify-center text-center px-4">
         <div class="w-10 h-10 border-4 border-sage border-t-forest rounded-full animate-spin mb-4"></div>
         <p class="text-sm font-medium text-slate-700">Loading family tree from Google Sheets…</p>
         <p class="text-xs text-slate-400 mt-1">Fetching live records</p>
       </div>
 
       <!-- Error State -->
-      <div id="error-state" class="hidden w-full max-w-md bg-white rounded-3xl border border-rose-200 p-8 text-center shadow-sm">
+      <div id="error-state" class="hidden w-full max-w-md bg-white rounded-3xl border border-rose-200 p-8 text-center shadow-sm mx-4">
         <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
@@ -230,8 +232,10 @@
         </button>
       </div>
 
-      <!-- Dynamic Hourglass Container -->
-      <div id="hourglass-container" class="hidden w-full flex flex-col items-center gap-0"></div>
+      <!-- SHARED HORIZONTAL SCROLL STAGE (Keeps Parents, Subject, Children & Grandchildren locked in sync) -->
+      <div id="stage-scroll" class="hidden w-full overflow-x-auto no-scrollbar px-4 sm:px-8 pb-6">
+        <div id="hourglass-container" class="flex flex-col items-center w-max min-w-full mx-auto"></div>
+      </div>
     </main>
 
     <!-- Footer -->
@@ -293,14 +297,14 @@
     async function loadFamilyData(isManualRefresh = false) {
       const loadingEl = document.getElementById("loading-state");
       const errorEl = document.getElementById("error-state");
-      const containerEl = document.getElementById("hourglass-container");
+      const stageScroll = document.getElementById("stage-scroll");
       const focusPill = document.getElementById("focus-pill");
       const refreshIcon = document.getElementById("refresh-icon");
       const headerCount = document.getElementById("header-count");
 
       loadingEl.classList.remove("hidden");
       errorEl.classList.add("hidden");
-      containerEl.classList.add("hidden");
+      stageScroll.classList.add("hidden");
       focusPill.classList.add("hidden");
       if (isManualRefresh) refreshIcon.classList.add("animate-spin");
 
@@ -349,7 +353,7 @@
         }
 
         loadingEl.classList.add("hidden");
-        containerEl.classList.remove("hidden");
+        stageScroll.classList.remove("hidden");
         focusPill.classList.remove("hidden");
         focusPill.classList.add("flex");
         renderHourglass(currentSubjectId);
@@ -394,11 +398,6 @@
         .filter(Boolean);
     }
 
-    function getSpouses(person) {
-      return getSpouseEntries(person).map(e => e.person);
-    }
-
-    // Returns ALL partners: listed spouses + anyone who shares a child with this person
     function getPartnerEntries(person) {
       if (!person) return [];
       const entries = getSpouseEntries(person);
@@ -416,15 +415,24 @@
       return entries;
     }
 
+    function getPartnerStatus(p1, p2) {
+      if (!p1 || !p2) return "coparent";
+      const match1 = getSpouseEntries(p1).find(e => e.person.id === p2.id);
+      if (match1) return match1.status;
+      const match2 = getSpouseEntries(p2).find(e => e.person.id === p1.id);
+      if (match2) return match2.status;
+      return "coparent";
+    }
+
     function renderRelationBadge(status, vertical = false) {
       const wrap = document.createElement("div");
       wrap.className = vertical
-        ? "flex flex-col items-center justify-center py-1"
+        ? "flex flex-col items-center justify-center py-1 shrink-0"
         : "flex items-center justify-center px-1.5 py-0.5 shrink-0";
 
       const line = vertical
         ? `<div class="w-0.5 h-2 bg-slate-300"></div>`
-        : `<span class="hidden sm:block w-2.5 h-0.5 bg-slate-300"></span>`;
+        : `<span class="w-2.5 h-0.5 bg-slate-300"></span>`;
 
       let badge = "";
       if (status === "married" || !status) {
@@ -444,7 +452,7 @@
           partner: "partner"
         };
         const text = labels[status] || status;
-        badge = `<span class="px-1.5 py-0.5 mx-0.5 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-semibold text-slate-500 uppercase tracking-wide">${text}</span>`;
+        badge = `<span class="px-1.5 py-0.5 mx-0.5 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">${text}</span>`;
       }
 
       wrap.innerHTML = `${line}${badge}${line}`;
@@ -454,8 +462,8 @@
     function getParents(person) {
       if (!person) return [];
       const list = [];
-      const mother = getPerson(person.mother_id);
       const father = getPerson(person.father_id);
+      const mother = getPerson(person.mother_id);
       if (father) list.push(father);
       if (mother) list.push(mother);
       return list;
@@ -476,13 +484,11 @@
       return gps;
     }
 
-    // Returns full, half, AND step-siblings: [{ person, type: "sibling" | "stepsibling" }]
     function getSiblingEntries(person) {
       if (!person) return [];
       const result = [];
       const seen = new Set([person.id]);
 
-      // 1. Biological / shared-parent siblings
       if (person.mother_id || person.father_id) {
         PEOPLE.forEach(p => {
           if (seen.has(p.id)) return;
@@ -495,11 +501,9 @@
         });
       }
 
-      // 2. Step-siblings (children of a parent's partner who don't share a bio parent)
       getParents(person).forEach(parent => {
         getPartnerEntries(parent).forEach(entry => {
-          const stepParent = entry.person;
-          getChildren(stepParent).forEach(stepChild => {
+          getChildren(entry.person).forEach(stepChild => {
             if (!seen.has(stepChild.id)) {
               seen.add(stepChild.id);
               result.push({ person: stepChild, type: "stepsibling" });
@@ -509,10 +513,6 @@
       });
 
       return result;
-    }
-
-    function getSiblings(person) {
-      return getSiblingEntries(person).map(e => e.person);
     }
 
     function getChildren(person) {
@@ -659,7 +659,23 @@
     }
 
     // =========================================================
-    // RENDER HOURGLASS
+    // SCROLL STAGE TO DEAD-CENTER THE SUBJECT
+    // =========================================================
+    function centerStageScroll() {
+      const stageScroll = document.getElementById("stage-scroll");
+      const subjectEl = document.getElementById("subject-anchor");
+      if (!stageScroll || !subjectEl) return;
+
+      const stageRect = stageScroll.getBoundingClientRect();
+      const subjRect = subjectEl.getBoundingClientRect();
+      const subjCenterInStage = (subjRect.left - stageRect.left) + stageScroll.scrollLeft + (subjRect.width / 2);
+      const targetScrollLeft = subjCenterInStage - (stageScroll.clientWidth / 2);
+
+      stageScroll.scrollLeft = Math.max(0, targetScrollLeft);
+    }
+
+    // =========================================================
+    // RENDER HOURGLASS (Synchronized Axis Grid)
     // =========================================================
     function renderHourglass(subjectId) {
       const subject = getPerson(subjectId);
@@ -685,10 +701,10 @@
         container.appendChild(gpLabel);
 
         const gpRow = document.createElement("div");
-        gpRow.className = "flex flex-wrap justify-center gap-3";
+        gpRow.className = "flex flex-nowrap justify-center gap-3";
         grandparents.forEach(gp => {
           const wrap = document.createElement("div");
-          wrap.className = "w-[185px]";
+          wrap.className = "w-[185px] shrink-0";
           wrap.appendChild(createNodeCard(gp, "ancestor"));
           gpRow.appendChild(wrap);
         });
@@ -699,7 +715,7 @@
         container.appendChild(vLine);
       }
 
-      // 2. PARENTS ROW (Bio/Listed Parents + subtle step-parents)
+      // 2. PARENTS ROW (Midpoint between bio parents locked over Subject center via 3-column axis-grid)
       if (parents.length > 0) {
         const pLabel = document.createElement("div");
         pLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2";
@@ -707,60 +723,95 @@
         container.appendChild(pLabel);
 
         const parentIds = new Set(parents.map(p => p.id));
+        const pGrid = document.createElement("div");
+        pGrid.className = "axis-grid items-center";
 
-        const pScrollWrap = document.createElement("div");
-        pScrollWrap.className = "w-full overflow-x-auto no-scrollbar px-2";
+        const pLeft = document.createElement("div");
+        pLeft.className = "flex items-center justify-end gap-2 pr-2";
 
-        const pRow = document.createElement("div");
-        pRow.className = "flex flex-nowrap justify-center items-center gap-2 sm:gap-3 w-max mx-auto px-2";
+        const pCenter = document.createElement("div");
+        pCenter.className = "flex items-center justify-center";
 
-        parents.forEach((parent, idx) => {
-          const stepPartners = getPartnerEntries(parent).filter(e => !parentIds.has(e.person.id));
+        const pRight = document.createElement("div");
+        pRight.className = "flex items-center justify-start gap-2 pl-2";
 
-          if (idx === 0) {
-            stepPartners.forEach(entry => {
-              const spWrap = document.createElement("div");
-              spWrap.className = "sibling-branch w-[175px] shrink-0";
-              spWrap.appendChild(createNodeCard(entry.person, "stepparent"));
-              pRow.appendChild(spWrap);
-              pRow.appendChild(renderRelationBadge(entry.status, false));
-            });
-          }
+        if (parents.length === 2) {
+          const p1 = parents[0];
+          const p2 = parents[1];
+          const p1Steps = getPartnerEntries(p1).filter(e => !parentIds.has(e.person.id));
+          const p2Steps = getPartnerEntries(p2).filter(e => !parentIds.has(e.person.id));
 
-          const wrap = document.createElement("div");
-          wrap.className = "w-[185px] shrink-0";
-          wrap.appendChild(createNodeCard(parent, "ancestor"));
-          pRow.appendChild(wrap);
+          // Left side: Step-partners of p1 (far left) + p1 right next to center badge
+          p1Steps.forEach(entry => {
+            const spWrap = document.createElement("div");
+            spWrap.className = "sibling-branch w-[175px] shrink-0";
+            spWrap.appendChild(createNodeCard(entry.person, "stepparent"));
+            pLeft.appendChild(spWrap);
+            pLeft.appendChild(renderRelationBadge(entry.status, false));
+          });
+          const w1 = document.createElement("div");
+          w1.className = "w-[185px] shrink-0";
+          w1.appendChild(createNodeCard(p1, "ancestor"));
+          pLeft.appendChild(w1);
 
-          if (idx === 0 && parents.length === 2) {
-            const connector = document.createElement("div");
-            connector.className = "hidden sm:flex items-center justify-center w-6 h-0.5 bg-slate-300 shrink-0";
-            pRow.appendChild(connector);
-          } else if (idx > 0 || parents.length === 1) {
-            stepPartners.forEach(entry => {
-              pRow.appendChild(renderRelationBadge(entry.status, false));
-              const spWrap = document.createElement("div");
-              spWrap.className = "sibling-branch w-[175px] shrink-0";
-              spWrap.appendChild(createNodeCard(entry.person, "stepparent"));
-              pRow.appendChild(spWrap);
-            });
-          }
-        });
+          // Exact center column: the relationship heart/badge between bio parents
+          const relStatus = getPartnerStatus(p1, p2);
+          pCenter.appendChild(renderRelationBadge(relStatus, false));
 
-        pScrollWrap.appendChild(pRow);
-        container.appendChild(pScrollWrap);
+          // Right side: p2 right next to center badge + step-partners of p2 (far right)
+          const w2 = document.createElement("div");
+          w2.className = "w-[185px] shrink-0";
+          w2.appendChild(createNodeCard(p2, "ancestor"));
+          pRight.appendChild(w2);
+
+          p2Steps.forEach(entry => {
+            pRight.appendChild(renderRelationBadge(entry.status, false));
+            const spWrap = document.createElement("div");
+            spWrap.className = "sibling-branch w-[175px] shrink-0";
+            spWrap.appendChild(createNodeCard(entry.person, "stepparent"));
+            pRight.appendChild(spWrap);
+          });
+        } else {
+          // Single listed parent sits dead-center over the Subject
+          const p1 = parents[0];
+          const p1Steps = getPartnerEntries(p1).filter(e => !parentIds.has(e.person.id));
+          const w1 = document.createElement("div");
+          w1.className = "w-[185px] shrink-0";
+          w1.appendChild(createNodeCard(p1, "ancestor"));
+          pCenter.appendChild(w1);
+
+          p1Steps.forEach(entry => {
+            pRight.appendChild(renderRelationBadge(entry.status, false));
+            const spWrap = document.createElement("div");
+            spWrap.className = "sibling-branch w-[175px] shrink-0";
+            spWrap.appendChild(createNodeCard(entry.person, "stepparent"));
+            pRight.appendChild(spWrap);
+          });
+        }
+
+        pGrid.appendChild(pLeft);
+        pGrid.appendChild(pCenter);
+        pGrid.appendChild(pRight);
+        container.appendChild(pGrid);
 
         const vLine = document.createElement("div");
         vLine.className = "connector-v h-8";
         container.appendChild(vLine);
       }
 
-      // 3. MIDDLE ROW: ALL SIBLINGS SORTED STRICTLY BY AGE (with step-parent mini-tags hooked on)
-      const middleScrollWrap = document.createElement("div");
-      middleScrollWrap.className = "w-full overflow-x-auto no-scrollbar py-1 px-2";
+      // 3. MIDDLE ROW: Subject locked dead-center in 3-column axis-grid; siblings sorted oldest→youngest
+      const mGrid = document.createElement("div");
+      mGrid.className = "axis-grid items-start";
 
-      const middleRow = document.createElement("div");
-      middleRow.className = "flex flex-nowrap items-start gap-4 w-max mx-auto px-2";
+      const mLeft = document.createElement("div");
+      mLeft.className = "flex flex-nowrap items-start justify-end gap-4 pr-4";
+
+      const mCenter = document.createElement("div");
+      mCenter.id = "subject-anchor";
+      mCenter.className = "flex flex-col items-center";
+
+      const mRight = document.createElement("div");
+      mRight.className = "flex flex-nowrap items-start justify-start gap-4 pl-4";
 
       const leftSiblings = [];
       const rightSiblings = [];
@@ -774,12 +825,10 @@
       leftSiblings.sort((a, b) => compareByAge(a.person, b.person));
       rightSiblings.sort((a, b) => compareByAge(a.person, b.person));
 
-      // Helper to find the step-parent linking a step-sibling to the subject
       function getConnectingStepParent(sib) {
         const subjectParents = getParents(subject);
         for (const p of subjectParents) {
-          const stepPartners = getPartnerEntries(p);
-          for (const st of stepPartners) {
+          for (const st of getPartnerEntries(p)) {
             if (sib.mother_id === st.person.id || sib.father_id === st.person.id) {
               return st.person;
             }
@@ -793,7 +842,6 @@
         col.className =
           "sibling-branch w-[205px] shrink-0 flex flex-col items-center p-3 rounded-3xl bg-white/60 border border-slate-200/80 shadow-xs";
 
-        // Hook the step-parent right onto the top of the step-sibling's card
         if (entry.type === "stepsibling") {
           const stepParent = getConnectingStepParent(entry.person);
           if (stepParent) {
@@ -809,8 +857,7 @@
 
         col.appendChild(createNodeCard(entry.person, entry.type));
 
-        const sibPartners = getPartnerEntries(entry.person);
-        sibPartners.forEach(pEntry => {
+        getPartnerEntries(entry.person).forEach(pEntry => {
           col.appendChild(renderRelationBadge(pEntry.status, true));
           col.appendChild(createNodeCard(pEntry.person, "spouse"));
         });
@@ -818,10 +865,9 @@
         return col;
       }
 
-      // Older siblings (left)
-      leftSiblings.forEach(e => middleRow.appendChild(buildSiblingColumn(e)));
+      leftSiblings.forEach(e => mLeft.appendChild(buildSiblingColumn(e)));
 
-      // Subject column
+      // Subject column (multi-partner side-by-side layout OR single-partner stacked layout)
       const useMultiPartnerLayout = partners.length > 1;
       const subjectCol = document.createElement("div");
       subjectCol.className = useMultiPartnerLayout
@@ -844,19 +890,25 @@
 
         partners.forEach(pEntry => {
           const pCol = document.createElement("div");
-          pCol.className = "w-[205px] shrink-0 flex flex-col items-center p-3 rounded-2xl bg-white/60 border border-sage-border/70";
+          pCol.className =
+            "w-[205px] shrink-0 flex flex-col items-center p-3 rounded-2xl bg-white/60 border border-sage-border/70";
           pCol.appendChild(renderRelationBadge(pEntry.status, true));
           pCol.appendChild(createNodeCard(pEntry.person, "spouse"));
 
-          const sharedKids = children.filter(k => k.mother_id === pEntry.person.id || k.father_id === pEntry.person.id).sort(compareByAge);
+          const sharedKids = children
+            .filter(k => k.mother_id === pEntry.person.id || k.father_id === pEntry.person.id)
+            .sort(compareByAge);
+
           if (sharedKids.length > 0) {
             const kLine = document.createElement("div");
             kLine.className = "connector-v h-4";
             pCol.appendChild(kLine);
+
             const kLabel = document.createElement("div");
             kLabel.className = "text-[10px] font-semibold uppercase tracking-widest text-slate-400 mb-1.5";
             kLabel.textContent = sharedKids.length > 1 ? "Children" : "Child";
             pCol.appendChild(kLabel);
+
             const kCol = document.createElement("div");
             kCol.className = "w-full flex flex-col gap-2";
             sharedKids.forEach(k => {
@@ -875,15 +927,15 @@
         });
       }
 
-      middleRow.appendChild(subjectCol);
+      mCenter.appendChild(subjectCol);
+      rightSiblings.forEach(e => mRight.appendChild(buildSiblingColumn(e)));
 
-      // Younger siblings (right)
-      rightSiblings.forEach(e => middleRow.appendChild(buildSiblingColumn(e)));
+      mGrid.appendChild(mLeft);
+      mGrid.appendChild(mCenter);
+      mGrid.appendChild(mRight);
+      container.appendChild(mGrid);
 
-      middleScrollWrap.appendChild(middleRow);
-      container.appendChild(middleScrollWrap);
-
-      // 4 & 5. CHILDREN + PARTNERS + GRANDCHILDREN (only shown here when using single-partner layout)
+      // 4 & 5. CHILDREN + PARTNERS + GRANDCHILDREN (inside the same synchronized scroll stage, centered under Subject)
       if (!useMultiPartnerLayout && children.length > 0) {
         const vLine = document.createElement("div");
         vLine.className = "connector-v h-8";
@@ -894,11 +946,8 @@
         cLabel.textContent = children.length > 1 ? "Children & Families" : "Child & Family";
         container.appendChild(cLabel);
 
-        const scrollWrap = document.createElement("div");
-        scrollWrap.className = "w-full overflow-x-auto no-scrollbar pb-4 px-2";
-
         const branchesRow = document.createElement("div");
-        branchesRow.className = "flex flex-nowrap items-start gap-4 w-max mx-auto px-2";
+        branchesRow.className = "flex flex-nowrap items-start justify-center gap-4";
 
         children.forEach(child => {
           const childPartners = getPartnerEntries(child);
@@ -934,10 +983,17 @@
           branchesRow.appendChild(branch);
         });
 
-        scrollWrap.appendChild(branchesRow);
-        container.appendChild(scrollWrap);
+        container.appendChild(branchesRow);
       }
+
+      // Snap the shared scroll container so Subject sits dead-center in the viewport
+      requestAnimationFrame(centerStageScroll);
     }
+
+    // Re-center gracefully if user resizes the browser window
+    window.addEventListener("resize", () => {
+      if (PEOPLE.length > 0) centerStageScroll();
+    });
 
     // =========================================================
     // PROFILE DRAWER
