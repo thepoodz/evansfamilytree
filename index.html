@@ -35,6 +35,22 @@
       -webkit-font-smoothing: antialiased;
     }
 
+    #hourglass-container {
+      position: relative;
+    }
+    #tree-lines-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+    #hourglass-container > *:not(#tree-lines-svg) {
+      position: relative;
+      z-index: 1;
+    }
+    
     .node-card {
       transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, border-color 0.2s ease;
     }
