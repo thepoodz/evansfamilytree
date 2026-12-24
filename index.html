@@ -115,7 +115,7 @@
       z-index: 2;
     }
     /* Pill backdrop on row headers so vertical lines passing behind stay clean */
-    /* Total gap below header = 3 * X = 48px (16px to yellow, 16px to grey, 16px to cards) */
+    /* Total gap below header = 3 * X = 48px (16px to yellow, 16px to grey/purple, 16px to cards) */
     .gen-header {
       padding: 0.15rem 0.75rem;
       border-radius: 9999px;
@@ -509,6 +509,7 @@
       return list;
     }
 
+    // Detects full siblings, half-siblings (sharing exactly 1 biological parent), and step-siblings
     function getSiblingEntries(person) {
       if (!person) return [];
       const result = [];
@@ -517,11 +518,16 @@
       if (person.mother_id || person.father_id) {
         PEOPLE.forEach(p => {
           if (seen.has(p.id)) return;
-          const shareMother = person.mother_id && p.mother_id === person.mother_id;
-          const shareFather = person.father_id && p.father_id === person.father_id;
-          if (shareMother || shareFather) {
+          const shareMother = Boolean(person.mother_id && p.mother_id === person.mother_id);
+          const shareFather = Boolean(person.father_id && p.father_id === person.father_id);
+
+          if (shareMother && shareFather) {
             seen.add(p.id);
-            result.push({ person: p, type: "sibling" });
+            result.push({ person: p, type: "sibling", via: null });
+          } else if (shareMother || shareFather) {
+            seen.add(p.id);
+            const sharedParent = getPerson(shareMother ? person.mother_id : person.father_id);
+            result.push({ person: p, type: "halfsibling", via: sharedParent });
           }
         });
       }
@@ -531,7 +537,7 @@
           getChildren(entry.person).forEach(stepChild => {
             if (!seen.has(stepChild.id)) {
               seen.add(stepChild.id);
-              result.push({ person: stepChild, type: "stepsibling" });
+              result.push({ person: stepChild, type: "stepsibling", via: entry.person });
             }
           });
         });
@@ -551,7 +557,6 @@
       const result = [];
       const seen = new Set([person.id]);
 
-      // Biological children first
       getChildren(person).forEach(c => {
         if (!seen.has(c.id)) {
           seen.add(c.id);
@@ -559,7 +564,6 @@
         }
       });
 
-      // Step-children (children of partners/spouses who aren't biologically tied to person)
       getPartnerEntries(person).forEach(entry => {
         getChildren(entry.person).forEach(stepChild => {
           if (!seen.has(stepChild.id)) {
@@ -651,6 +655,7 @@
       const wrapper = document.createElement("div");
       wrapper.className = "relative group w-full";
       wrapper.setAttribute("data-person-id", person.id);
+      wrapper.setAttribute("data-role", role);
 
       const btn = document.createElement("button");
       btn.type = "button";
@@ -681,6 +686,8 @@
           ? `<span class="text-[10px] uppercase tracking-wider font-medium text-slate-400">Partner</span>`
           : role === "sibling"
           ? `<span class="text-[10px] uppercase tracking-wider font-medium text-slate-400">Sibling</span>`
+          : role === "halfsibling"
+          ? `<span class="text-[10px] uppercase tracking-wider font-medium text-purple-600/90">Half</span>`
           : role === "stepsibling" || role === "stepchild"
           ? `<span class="text-[10px] uppercase tracking-wider font-medium text-amber-600/80">Step</span>`
           : role === "stepparent"
@@ -765,7 +772,7 @@
     // =========================================================
     // DYNAMIC MULTI-BRANCH SVG CONNECTOR LINES
     // Uses even spacing X = 16px:
-    // Header -> 16px -> Yellow Line -> 16px -> Grey Line -> 16px -> Cards
+    // Header -> 16px -> Yellow Line -> 16px -> Grey/Purple Line -> 16px -> Cards
     // =========================================================
     function drawConnectorLines() {
       const container = document.getElementById("hourglass-container");
@@ -791,12 +798,20 @@
         };
       };
 
-      const addPath = (d, isStep = false) => {
+      const addPath = (d, lineType = "default") => {
         const path = document.createElementNS(svgNS, "path");
         path.setAttribute("d", d);
         path.setAttribute("fill", "none");
-        path.setAttribute("stroke", isStep ? "#fbbf24" : "#cbd5e1");
-        path.setAttribute("stroke-width", isStep ? "2.2" : "2");
+        if (lineType === "step") {
+          path.setAttribute("stroke", "#fbbf24");
+          path.setAttribute("stroke-width", "2.2");
+        } else if (lineType === "half") {
+          path.setAttribute("stroke", "#a855f7");
+          path.setAttribute("stroke-width", "2.2");
+        } else {
+          path.setAttribute("stroke", "#cbd5e1");
+          path.setAttribute("stroke-width", "2");
+        }
         path.setAttribute("stroke-linecap", "round");
         path.setAttribute("stroke-linejoin", "round");
         svg.appendChild(path);
@@ -805,13 +820,15 @@
       const visibleCards = container.querySelectorAll("[data-person-id]");
       visibleCards.forEach(cardEl => {
         const childId = cardEl.getAttribute("data-person-id");
+        const childRole = cardEl.getAttribute("data-role") || "";
         const child = getPerson(childId);
         if (!child) return;
 
         const childTop = getAnchor(childId, "top");
         if (!childTop) return;
 
-        const isChildStep = cardEl.textContent.includes("Step");
+        const isChildStep = childRole === "stepsibling" || childRole === "stepchild";
+        const isChildHalf = childRole === "halfsibling";
 
         const parentIds = [child.father_id, child.mother_id].filter(Boolean);
         parentIds.forEach(pid => {
@@ -820,23 +837,30 @@
           if (!parentBottom || !parentEl) return;
           if (parentBottom.y >= childTop.y - 4) return;
 
-          const isParentStep = parentEl.textContent.includes("Step-parent");
-          const isStepLine = isChildStep || isParentStep;
+          const parentRole = parentEl.getAttribute("data-role") || "";
+          const isParentStep = parentRole === "stepparent";
+
+          let lineType = "default";
+          if (isChildStep || isParentStep) {
+            lineType = "step";
+          } else if (isChildHalf) {
+            lineType = "half";
+          }
 
           // Measure from the band's header so the yellow line sits exactly X (16px) below the header
-          // and the grey line sits exactly X (16px) below the yellow line, leaving X (16px) above the cards
+          // and the grey/purple line sits exactly X (16px) below the yellow line, leaving X (16px) above the cards
           const band = cardEl.closest(".gen-band");
           const headerEl = band ? band.querySelector(".gen-header") : null;
           let turnY;
           if (headerEl) {
             const hBottom = headerEl.getBoundingClientRect().bottom - cRect.top;
-            turnY = isStepLine ? hBottom + 16 : hBottom + 32;
+            turnY = lineType === "step" ? hBottom + 16 : hBottom + 32;
           } else {
-            turnY = childTop.y - (isStepLine ? 32 : 16);
+            turnY = childTop.y - (lineType === "step" ? 32 : 16);
           }
 
           const d = `M ${parentBottom.x} ${parentBottom.y} V ${turnY} H ${childTop.x} V ${childTop.y}`;
-          addPath(d, isStepLine);
+          addPath(d, lineType);
         });
       });
     }
@@ -996,7 +1020,9 @@
       const mRight = document.createElement("div");
       mRight.className = "flex flex-nowrap items-start justify-start gap-4 pl-4";
 
-      const hasAnyStepSibling = siblingEntries.some(e => e.type === "stepsibling");
+      const hasAnyViaPill = siblingEntries.some(
+        e => e.type === "stepsibling" || e.type === "halfsibling"
+      );
 
       const leftSiblings = [];
       const rightSiblings = [];
@@ -1010,39 +1036,34 @@
       leftSiblings.sort((a, b) => compareByAge(a.person, b.person));
       rightSiblings.sort((a, b) => compareByAge(a.person, b.person));
 
-      function getConnectingStepParent(sib) {
-        const subjectParents = getParents(subject);
-        for (const p of subjectParents) {
-          for (const st of getPartnerEntries(p)) {
-            if (sib.mother_id === st.person.id || sib.father_id === st.person.id) {
-              return st.person;
-            }
-          }
-        }
-        return null;
-      }
-
       function buildSiblingColumn(entry) {
         // Outer wrapper reserves a uniform slot ABOVE the green relationship box
         // so "via [Name]" sits outside the box and every box in the row aligns cleanly
         const outerWrap = document.createElement("div");
         outerWrap.className = "w-[205px] shrink-0 flex flex-col items-center";
 
-        if (hasAnyStepSibling) {
+        if (hasAnyViaPill) {
           const pillSlot = document.createElement("div");
           pillSlot.className = "h-6 mb-1.5 flex items-center justify-center";
-          if (entry.type === "stepsibling") {
-            const stepParent = getConnectingStepParent(entry.person);
-            if (stepParent) {
-              const tag = document.createElement("button");
-              tag.type = "button";
-              tag.onclick = () => openProfileDrawer(stepParent.id);
-              tag.className =
-                "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-[10px] font-medium text-amber-800 transition cursor-pointer shadow-2xs";
-              tag.textContent = `via ${stepParent.first_name}`;
-              pillSlot.appendChild(tag);
-            }
+
+          if (entry.type === "stepsibling" && entry.via) {
+            const tag = document.createElement("button");
+            tag.type = "button";
+            tag.onclick = () => openProfileDrawer(entry.via.id);
+            tag.className =
+              "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-[10px] font-medium text-amber-800 transition cursor-pointer shadow-2xs";
+            tag.textContent = `via ${entry.via.first_name}`;
+            pillSlot.appendChild(tag);
+          } else if (entry.type === "halfsibling" && entry.via) {
+            const tag = document.createElement("button");
+            tag.type = "button";
+            tag.onclick = () => openProfileDrawer(entry.via.id);
+            tag.className =
+              "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-50 hover:bg-purple-100 border border-purple-200/80 text-[10px] font-medium text-purple-800 transition cursor-pointer shadow-2xs";
+            tag.textContent = `via ${entry.via.first_name}`;
+            pillSlot.appendChild(tag);
           }
+
           outerWrap.appendChild(pillSlot);
         }
 
@@ -1070,8 +1091,8 @@
 
       leftSiblings.forEach(e => mLeft.appendChild(buildSiblingColumn(e)));
 
-      // Add matching spacer above the Subject box whenever step-siblings are present
-      if (hasAnyStepSibling) {
+      // Add matching spacer above the Subject box whenever any step- or half-sibling pill is present
+      if (hasAnyViaPill) {
         const subjectPillSpacer = document.createElement("div");
         subjectPillSpacer.className = "h-6 mb-1.5";
         mCenter.appendChild(subjectPillSpacer);
@@ -1313,7 +1334,7 @@
           ${siblingEntries.length ? `
             <div>
               <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-2">Siblings</div>
-              <div class="flex flex-wrap gap-2">${siblingEntries.map(e => relationChip(e.person, e.type === "stepsibling" ? "step" : "")).join("")}</div>
+              <div class="flex flex-wrap gap-2">${siblingEntries.map(e => relationChip(e.person, e.type === "stepsibling" ? "step" : e.type === "halfsibling" ? "half" : "")).join("")}</div>
             </div>
           ` : ""}
           ${childEntries.length ? `
