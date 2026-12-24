@@ -776,6 +776,20 @@
       });
     }
 
+    function getGenerationLabel(level, isAncestor, count) {
+      if (isAncestor) {
+        if (level === 1) return count > 1 ? "Parents" : "Parent";
+        if (level === 2) return count > 1 ? "Grandparents" : "Grandparent";
+        const greats = "Great-".repeat(level - 2);
+        return count > 1 ? `${greats}Grandparents` : `${greats}Grandparent`;
+      } else {
+        if (level === 1) return count > 1 ? "Children" : "Child";
+        if (level === 2) return count > 1 ? "Grandchildren" : "Grandchild";
+        const greats = "Great-".repeat(level - 2);
+        return count > 1 ? `${greats}Grandchildren` : `${greats}Grandchild`;
+      }
+    }
+    
     // =========================================================
     // RENDER HOURGLASS
     // =========================================================
