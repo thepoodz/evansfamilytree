@@ -437,14 +437,14 @@
         // Let clicks/taps on buttons, cards, and inputs work normally on desktop
         beforeMouseDown: (e) => {
           if (e.target.closest("button, a, input, select")) {
-            return true; // Tell panzoom to IGNORE this event so the button works
+            return true;
           }
           return false;
         },
         // Let taps on buttons, cards, and inputs work normally on mobile
         onTouch: (e) => {
           if (e.target.closest("button, a, input, select")) {
-            return false; // Tell panzoom NOT to call preventDefault() so tap fires
+            return false;
           }
           return true;
         },
@@ -466,7 +466,6 @@
       const subjectEl = document.getElementById("subject-anchor");
       if (!viewport || !container || !subjectEl || !pzInstance) return;
 
-      // Measure subject's exact unscaled center relative to the container
       const prevTransform = pzInstance.getTransform();
       const prevScale = prevTransform.scale || 1;
       const cRect = container.getBoundingClientRect();
@@ -482,7 +481,6 @@
       const targetX = vpW / 2 - subjCenterX * targetScale;
       const targetY = vpH / 2 - subjCenterY * targetScale;
 
-      // Snap zoom to 1 first so it never fights with the pan animation on mobile
       pzInstance.zoomAbs(0, 0, targetScale);
 
       if (smooth) {
@@ -941,111 +939,6 @@
     }
 
     // =========================================================
-    // ALIGN AUNTS & UNCLES DIRECTLY ABOVE THEIR OWN CHILDREN
-    // (Prevents cousin connector lines AND parent-row cards from overlapping)
-    // =========================================================
-    function alignAuntsAndUncles() {
-      if (treeWidthLevel < 2) return;
-      const container = document.getElementById("hourglass-container");
-      if (!container) return;
-
-      const scale = pzInstance ? (pzInstance.getTransform().scale || 1) : 1;
-      const parentRowCards = Array.from(
-        container.querySelectorAll('[data-role="auntuncle"], [data-role="stepparent"], [data-role="ancestor"]')
-      ).filter(el => {
-        // Only touch cards inside the immediate Parents row
-        const band = el.closest(".gen-band");
-        const header = band ? band.querySelector(".gen-header") : null;
-        return header && header.textContent.toLowerCase().includes("parent");
-      });
-
-      if (parentRowCards.length === 0) return;
-
-      // Reset any previous inline shifts
-      parentRowCards.forEach(el => {
-        el.style.transform = "";
-      });
-
-      const cRect = container.getBoundingClientRect();
-      const parentAxisEl = document.getElementById("subject-anchor");
-      const axisX = parentAxisEl
-        ? (parentAxisEl.getBoundingClientRect().left - cRect.left + parentAxisEl.getBoundingClientRect().width / 2) / scale
-        : 0;
-
-      const leftSide = [];
-      const rightSide = [];
-
-      parentRowCards.forEach(el => {
-        const pid = el.getAttribute("data-person-id");
-        const role = el.getAttribute("data-role");
-        const r = el.getBoundingClientRect();
-        const currentCenterX = (r.left - cRect.left + r.width / 2) / scale;
-        const width = r.width / scale;
-
-        // Default desired position is where the card already sits
-        let targetCenterX = currentCenterX;
-
-        // Only aunts/uncles with visible cousins ask to move over their kids
-        if (role === "auntuncle") {
-          const kids = Array.from(container.querySelectorAll('[data-role="cousin"]')).filter(cEl => {
-            const cid = cEl.getAttribute("data-person-id");
-            const child = getPerson(cid);
-            return child && (child.father_id === pid || child.mother_id === pid);
-          });
-
-          if (kids.length > 0) {
-            const kidCenters = kids.map(k => {
-              const kr = k.getBoundingClientRect();
-              return (kr.left - cRect.left + kr.width / 2) / scale;
-            });
-            targetCenterX = (Math.min(...kidCenters) + Math.max(...kidCenters)) / 2;
-          }
-        }
-
-        const item = { el, pid, role, currentCenterX, targetCenterX, width };
-        if (currentCenterX >= axisX) {
-          rightSide.push(item);
-        } else {
-          leftSide.push(item);
-        }
-      });
-
-      const GAP = 16;
-
-      // RIGHT SIDE: Lock the biological parent in place, push step-parents & aunts/uncles outward
-      rightSide.sort((a, b) => a.currentCenterX - b.currentCenterX);
-      let prevRightEdge = -Infinity;
-      rightSide.forEach(item => {
-        let desiredCenter = item.targetCenterX;
-        if (item.role !== "auntuncle") {
-          const minCenter = prevRightEdge + GAP + item.width / 2;
-          if (desiredCenter < minCenter) desiredCenter = minCenter;
-        }
-        const shiftX = desiredCenter - item.currentCenterX;
-        if (Math.abs(shiftX) > 0.5) {
-          item.el.style.transform = `translateX(${shiftX}px)`;
-        }
-        prevRightEdge = desiredCenter + item.width / 2;
-      });
-
-      // LEFT SIDE: Lock the biological parent in place, push step-parents & aunts/uncles outward
-      leftSide.sort((a, b) => b.currentCenterX - a.currentCenterX);
-      let prevLeftEdge = Infinity;
-      leftSide.forEach(item => {
-        let desiredCenter = item.targetCenterX;
-        if (item.role !== "auntuncle") {
-          const maxCenter = prevLeftEdge - GAP - item.width / 2;
-          if (desiredCenter > maxCenter) desiredCenter = maxCenter;
-        }
-        const shiftX = desiredCenter - item.currentCenterX;
-        if (Math.abs(shiftX) > 0.5) {
-          item.el.style.transform = `translateX(${shiftX}px)`;
-        }
-        prevLeftEdge = desiredCenter - item.width / 2;
-      });
-    }
-
-    // =========================================================
     // DYNAMIC MULTI-BRANCH SVG CONNECTOR LINES (Unscaled coords)
     // =========================================================
     function drawConnectorLines() {
@@ -1116,7 +1009,6 @@
         const isChildStep = childRole === "stepsibling" || childRole === "stepchild";
         const isChildHalf = childRole === "halfsibling";
 
-        const parentIds = [child.father_id, child.mother_id].filter(Boolean);
         let parentIds = [child.father_id, child.mother_id].filter(Boolean);
 
         // If the child has two visible parents stacked vertically (same column),
@@ -1129,13 +1021,47 @@
               Math.abs(p0Bottom.x - p1Bottom.x) < 15 &&
               Math.abs(p0Bottom.y - p1Bottom.y) > 20;
             if (isStackedVertically) {
-              // Keep only the lower (larger y) spouse
               parentIds = [p0Bottom.y > p1Bottom.y ? parentIds[0] : parentIds[1]];
             }
           }
         }
 
         parentIds.forEach(pid => {
+          const parentEl = container.querySelector(`[data-person-id="${pid}"]`);
+          const parentBottom = getAnchor(pid, "bottom");
+          if (!parentBottom || !parentEl) return;
+          if (parentBottom.y >= childTop.y - 4) return;
+
+          const parentRole = parentEl.getAttribute("data-role") || "";
+          const isParentStep = parentRole === "stepparent";
+
+          let lineType = "default";
+          if (isChildStep || isParentStep) {
+            lineType = "step";
+          } else if (isChildHalf) {
+            lineType = "half";
+          }
+
+          const band = cardEl.closest(".gen-band");
+          const headerEl = band ? band.querySelector(".gen-header") : null;
+          let turnY;
+          if (headerEl) {
+            const hBottom = (headerEl.getBoundingClientRect().bottom - cRect.top) / scale;
+            if (lineType === "step") {
+              turnY = hBottom + 16;
+            } else if (childRole === "nibling" || childRole === "cousin") {
+              const laneIndex = assignLane(band, pid);
+              turnY = hBottom + 18 + (laneIndex * 10);
+            } else {
+              turnY = hBottom + 32;
+            }
+          } else {
+            turnY = childTop.y - (lineType === "step" ? 32 : 16);
+          }
+
+          const d = `M ${parentBottom.x} ${parentBottom.y} V ${turnY} H ${childTop.x} V ${childTop.y}`;
+          addPath(d, lineType);
+        });
       });
     }
 
@@ -1685,7 +1611,6 @@
         }
       }
 
-      // Reset zoom to 1 so SVG coordinates are measured cleanly, then center camera
       if (pzInstance) {
         pzInstance.zoomAbs(0, 0, 1);
       }
