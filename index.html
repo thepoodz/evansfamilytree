@@ -719,6 +719,8 @@
     // =========================================================
     // DYNAMIC MULTI-BRANCH SVG CONNECTOR LINES
     // =========================================================
+    // Draws crisp SVG orthogonal tree lines connecting real parent -> child pairs
+    // Horizontal bars are parked cleanly ABOVE each row's header label, and step links use amber/yellow
     function drawConnectorLines() {
       const container = document.getElementById("hourglass-container");
       if (!container) return;
@@ -743,12 +745,13 @@
         };
       };
 
-      const addPath = (d) => {
+      const addPath = (d, isStep = false) => {
         const path = document.createElementNS(svgNS, "path");
         path.setAttribute("d", d);
         path.setAttribute("fill", "none");
-        path.setAttribute("stroke", "#cbd5e1");
-        path.setAttribute("stroke-width", "2");
+        // Amber/yellow for step links, soft slate for direct ancestor/descendant lines
+        path.setAttribute("stroke", isStep ? "#fbbf24" : "#cbd5e1");
+        path.setAttribute("stroke-width", isStep ? "2.2" : "2");
         path.setAttribute("stroke-linecap", "round");
         path.setAttribute("stroke-linejoin", "round");
         svg.appendChild(path);
@@ -763,31 +766,35 @@
         const childTop = getAnchor(childId, "top");
         if (!childTop) return;
 
+        // Check if this card is rendered as a step-sibling or step-parent
+        const isChildStep =
+          cardEl.closest(".sibling-branch") !== null &&
+          cardEl.textContent.includes("Step");
+
         const parentIds = [child.father_id, child.mother_id].filter(Boolean);
         parentIds.forEach(pid => {
+          const parentEl = container.querySelector(`[data-person-id="${pid}"]`);
           const parentBottom = getAnchor(pid, "bottom");
-          if (!parentBottom) return;
+          if (!parentBottom || !parentEl) return;
           if (parentBottom.y >= childTop.y - 4) return;
 
-          const midY = parentBottom.y + (childTop.y - parentBottom.y) / 2;
+          const isParentStep =
+            parentEl.closest(".sibling-branch") !== null &&
+            parentEl.textContent.includes("Step-parent");
+
+          const isStepLine = isChildStep || isParentStep;
+
+          // Keep horizontal bar comfortably ABOVE the row header (header sits ~24px above the cards)
+          const gap = childTop.y - parentBottom.y;
+          const desiredClearance = Math.min(gap - 12, 42);
+          // Offset step lines slightly higher by 5px so they don't overlap direct lines
+          const stepOffset = isStepLine ? -5 : 0;
+          const midY = childTop.y - desiredClearance + stepOffset;
+
           const d = `M ${parentBottom.x} ${parentBottom.y} V ${midY} H ${childTop.x} V ${childTop.y}`;
-          addPath(d);
+          addPath(d, isStepLine);
         });
       });
-    }
-
-    function getGenerationLabel(level, isAncestor, count) {
-      if (isAncestor) {
-        if (level === 1) return count > 1 ? "Parents" : "Parent";
-        if (level === 2) return count > 1 ? "Grandparents" : "Grandparent";
-        const greats = "Great-".repeat(level - 2);
-        return count > 1 ? `${greats}Grandparents` : `${greats}Grandparent`;
-      } else {
-        if (level === 1) return count > 1 ? "Children" : "Child";
-        if (level === 2) return count > 1 ? "Grandchildren" : "Grandchild";
-        const greats = "Great-".repeat(level - 2);
-        return count > 1 ? `${greats}Grandchildren` : `${greats}Grandchild`;
-      }
     }
     
     // =========================================================
