@@ -486,36 +486,6 @@
       return list;
     }
 
-    function getGrandparents(person) {
-      const parents = getParents(person);
-      const gps = [];
-      const seen = new Set();
-      parents.forEach(parent => {
-        getParents(parent).forEach(gp => {
-          if (!seen.has(gp.id)) {
-            seen.add(gp.id);
-            gps.push(gp);
-          }
-        });
-      });
-      return gps;
-    }
-
-    function getGreatGrandparents(person) {
-      const gps = getGrandparents(person);
-      const ggps = [];
-      const seen = new Set();
-      gps.forEach(gp => {
-        getParents(gp).forEach(ggp => {
-          if (!seen.has(ggp.id)) {
-            seen.add(ggp.id);
-            ggps.push(ggp);
-          }
-        });
-      });
-      return ggps;
-    }
-
     function getSiblingEntries(person) {
       if (!person) return [];
       const result = [];
@@ -550,6 +520,20 @@
     function getChildren(person) {
       if (!person) return [];
       return PEOPLE.filter(p => p.mother_id === person.id || p.father_id === person.id);
+    }
+
+    function getGenerationLabel(level, isAncestor, count) {
+      if (isAncestor) {
+        if (level === 1) return count > 1 ? "Parents" : "Parent";
+        if (level === 2) return count > 1 ? "Grandparents" : "Grandparent";
+        const greats = "Great-".repeat(level - 2);
+        return count > 1 ? `${greats}Grandparents` : `${greats}Grandparent`;
+      } else {
+        if (level === 1) return count > 1 ? "Children" : "Child";
+        if (level === 2) return count > 1 ? "Grandchildren" : "Grandchild";
+        const greats = "Great-".repeat(level - 2);
+        return count > 1 ? `${greats}Grandchildren` : `${greats}Grandchild`;
+      }
     }
 
     // =========================================================
@@ -702,12 +686,10 @@
       const stageRect = stageScroll.getBoundingClientRect();
       const subjRect = subjectEl.getBoundingClientRect();
 
-      // Horizontal centering inside the scrolling stage
       const subjCenterInStage = (subjRect.left - stageRect.left) + stageScroll.scrollLeft + (subjRect.width / 2);
       const targetScrollLeft = Math.max(0, subjCenterInStage - (stageScroll.clientWidth / 2));
 
-      // Vertical centering in the browser viewport
-      const headerHeight = 64; // matches h-16 sticky header
+      const headerHeight = 64;
       const subjCenterInPage = subjRect.top + window.scrollY + (subjRect.height / 2);
       const visibleHeight = window.innerHeight - headerHeight;
       const targetScrollTop = Math.max(0, subjCenterInPage - headerHeight - (visibleHeight / 2));
@@ -718,9 +700,8 @@
 
     // =========================================================
     // DYNAMIC MULTI-BRANCH SVG CONNECTOR LINES
+    // Horizontal bars stay cleanly ABOVE row headers; step links are amber/yellow
     // =========================================================
-    // Draws crisp SVG orthogonal tree lines connecting real parent -> child pairs
-    // Horizontal bars are parked cleanly ABOVE each row's header label, and step links use amber/yellow
     function drawConnectorLines() {
       const container = document.getElementById("hourglass-container");
       if (!container) return;
@@ -749,7 +730,6 @@
         const path = document.createElementNS(svgNS, "path");
         path.setAttribute("d", d);
         path.setAttribute("fill", "none");
-        // Amber/yellow for step links, soft slate for direct ancestor/descendant lines
         path.setAttribute("stroke", isStep ? "#fbbf24" : "#cbd5e1");
         path.setAttribute("stroke-width", isStep ? "2.2" : "2");
         path.setAttribute("stroke-linecap", "round");
@@ -766,7 +746,6 @@
         const childTop = getAnchor(childId, "top");
         if (!childTop) return;
 
-        // Check if this card is rendered as a step-sibling or step-parent
         const isChildStep =
           cardEl.closest(".sibling-branch") !== null &&
           cardEl.textContent.includes("Step");
@@ -784,10 +763,8 @@
 
           const isStepLine = isChildStep || isParentStep;
 
-          // Keep horizontal bar comfortably ABOVE the row header (header sits ~24px above the cards)
           const gap = childTop.y - parentBottom.y;
           const desiredClearance = Math.min(gap - 12, 42);
-          // Offset step lines slightly higher by 5px so they don't overlap direct lines
           const stepOffset = isStepLine ? -5 : 0;
           const midY = childTop.y - desiredClearance + stepOffset;
 
@@ -796,9 +773,9 @@
         });
       });
     }
-    
+
     // =========================================================
-    // RENDER HOURGLASS
+    // RENDER HOURGLASS (Dynamic All-Generation Tree)
     // =========================================================
     function renderHourglass(subjectId) {
       const subject = getPerson(subjectId);
@@ -810,8 +787,6 @@
       const container = document.getElementById("hourglass-container");
       container.innerHTML = "";
 
-      const greatGrandparents = getGreatGrandparents(subject);
-      const grandparents = getGrandparents(subject);
       const parents = getParents(subject);
       const siblingEntries = getSiblingEntries(subject);
       const partners = getPartnerEntries(subject);
@@ -819,7 +794,7 @@
 
       // 0+. DYNAMIC ANCESTOR GENERATIONS (Everything above Parents row)
       if (parents.length > 0) {
-        const ancestorRows = []; // Will store [ [grandparents], [great-grandparents], ... ]
+        const ancestorRows = [];
         let currentAncestors = parents;
         const visitedAnc = new Set([subject.id, ...parents.map(p => p.id)]);
 
@@ -841,10 +816,9 @@
           currentAncestors = nextAnc;
         }
 
-        // Render oldest generation first (top-down)
         for (let i = ancestorRows.length - 1; i >= 0; i--) {
           const rowPeople = ancestorRows[i];
-          const genDepth = i + 2; // i=0 -> Grandparents (2), i=1 -> Great-Grandparents (3)...
+          const genDepth = i + 2;
 
           const aLabel = document.createElement("div");
           aLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2";
@@ -862,6 +836,7 @@
           container.appendChild(aRow);
         }
       }
+
       // 2. PARENTS ROW (Midpoint between bio parents locked over Subject center via 3-column axis-grid)
       if (parents.length > 0) {
         const pLabel = document.createElement("div");
@@ -1029,7 +1004,6 @@
 
         const partnersRow = document.createElement("div");
         partnersRow.className = "flex flex-nowrap items-start gap-3";
-        const assignedChildIds = new Set();
 
         partners.forEach(pEntry => {
           const pCol = document.createElement("div");
@@ -1054,10 +1028,7 @@
 
             const kCol = document.createElement("div");
             kCol.className = "w-full flex flex-col gap-2";
-            sharedKids.forEach(k => {
-              assignedChildIds.add(k.id);
-              kCol.appendChild(createNodeCard(k, "descendant"));
-            });
+            sharedKids.forEach(k => kCol.appendChild(createNodeCard(k, "descendant")));
             pCol.appendChild(kCol);
           }
           partnersRow.appendChild(pCol);
@@ -1085,7 +1056,6 @@
         const visitedDesc = new Set([subject.id]);
 
         while (currentGen.length > 0) {
-          // Track who we've already rendered so loops never happen
           currentGen.forEach(p => visitedDesc.add(p.id));
 
           const genLabel = document.createElement("div");
@@ -1102,7 +1072,6 @@
           currentGen.forEach(person => {
             const pPartners = getPartnerEntries(person);
 
-            // Card unit: descendant + their partner(s) stacked together
             const unit = document.createElement("div");
             unit.className =
               "w-[210px] shrink-0 flex flex-col items-center p-3 rounded-3xl bg-white/70 border border-slate-200/80 shadow-xs";
@@ -1115,7 +1084,6 @@
 
             genRow.appendChild(unit);
 
-            // Collect this person's kids for the NEXT generation row
             getChildren(person)
               .sort(compareByAge)
               .forEach(k => {
