@@ -452,30 +452,11 @@
         }
       });
 
-      // Remove the old pointerup click-blocker since panzoom now ignores buttons directly
       lastPanTime = 0;
     }
 
-      let dragStartX = 0;
-      let dragStartY = 0;
-      let wasDragged = false;
-
-      const viewport = document.getElementById("map-viewport");
-      viewport.addEventListener("pointerdown", (e) => {
-        dragStartX = e.clientX;
-        dragStartY = e.clientY;
-        wasDragged = false;
-      }, { capture: true });
-
-      viewport.addEventListener("pointermove", (e) => {
-        if (Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) > 10) {
-          wasDragged = true;
-        }
-      }, { capture: true });
-
-      viewport.addEventListener("pointerup", () => {
-        if (wasDragged) lastPanTime = Date.now();
-      }, { capture: true });
+    function isClickBlockedByDrag() {
+      return Date.now() - lastPanTime < 150;
     }
 
     function centerOnSubject(smooth = false) {
