@@ -35,22 +35,6 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    #hourglass-container {
-      position: relative;
-    }
-    #tree-lines-svg {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: 0;
-    }
-    #hourglass-container > *:not(#tree-lines-svg) {
-      position: relative;
-      z-index: 1;
-    }
-    
     .node-card {
       transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, border-color 0.2s ease;
     }
@@ -101,6 +85,23 @@
       align-items: start;
       width: max-content;
       min-width: 100%;
+    }
+
+    /* Dynamic SVG connector overlay layer behind cards */
+    #hourglass-container {
+      position: relative;
+    }
+    #tree-lines-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+    #hourglass-container > *:not(#tree-lines-svg) {
+      position: relative;
+      z-index: 1;
     }
   </style>
 </head>
@@ -248,7 +249,7 @@
         </button>
       </div>
 
-      <!-- SHARED HORIZONTAL SCROLL STAGE (Keeps Parents, Subject, Children & Grandchildren locked in sync) -->
+      <!-- SHARED HORIZONTAL SCROLL STAGE (Keeps all generations locked in sync) -->
       <div id="stage-scroll" class="hidden w-full overflow-x-auto no-scrollbar px-4 sm:px-8 pb-6">
         <div id="hourglass-container" class="flex flex-col items-center w-max min-w-full mx-auto"></div>
       </div>
@@ -500,7 +501,7 @@
       return gps;
     }
 
-function getGreatGrandparents(person) {
+    function getGreatGrandparents(person) {
       const gps = getGrandparents(person);
       const ggps = [];
       const seen = new Set();
@@ -514,7 +515,7 @@ function getGreatGrandparents(person) {
       });
       return ggps;
     }
-    
+
     function getSiblingEntries(person) {
       if (!person) return [];
       const result = [];
@@ -691,16 +692,17 @@ function getGreatGrandparents(person) {
     }
 
     // =========================================================
-    // SCROLL STAGE TO DEAD-CENTER THE SUBJECT
+    // SCROLL STAGE TO DEAD-CENTER SUBJECT (HORIZONTAL + VERTICAL)
     // =========================================================
     function centerStageScroll(smooth = false) {
       const stageScroll = document.getElementById("stage-scroll");
       const subjectEl = document.getElementById("subject-anchor");
       if (!stageScroll || !subjectEl) return;
 
-      // Horizontal centering inside the scrolling stage
       const stageRect = stageScroll.getBoundingClientRect();
       const subjRect = subjectEl.getBoundingClientRect();
+
+      // Horizontal centering inside the scrolling stage
       const subjCenterInStage = (subjRect.left - stageRect.left) + stageScroll.scrollLeft + (subjRect.width / 2);
       const targetScrollLeft = Math.max(0, subjCenterInStage - (stageScroll.clientWidth / 2));
 
@@ -714,12 +716,13 @@ function getGreatGrandparents(person) {
       window.scrollTo({ top: targetScrollTop, behavior: smooth ? "smooth" : "auto" });
     }
 
-    // Draws crisp SVG orthogonal tree lines connecting real parent -> child pairs
+    // =========================================================
+    // DYNAMIC MULTI-BRANCH SVG CONNECTOR LINES
+    // =========================================================
     function drawConnectorLines() {
       const container = document.getElementById("hourglass-container");
       if (!container) return;
 
-      // Remove old SVG layer if re-drawing
       const oldSvg = document.getElementById("tree-lines-svg");
       if (oldSvg) oldSvg.remove();
 
@@ -730,7 +733,6 @@ function getGreatGrandparents(person) {
 
       const cRect = container.getBoundingClientRect();
 
-      // Helper to get a card's bottom-center and top-center relative to container
       const getAnchor = (personId, edge = "bottom") => {
         const el = container.querySelector(`[data-person-id="${personId}"]`);
         if (!el) return null;
@@ -745,14 +747,13 @@ function getGreatGrandparents(person) {
         const path = document.createElementNS(svgNS, "path");
         path.setAttribute("d", d);
         path.setAttribute("fill", "none");
-        path.setAttribute("stroke", "#cbd5e1"); // slate-300
+        path.setAttribute("stroke", "#cbd5e1");
         path.setAttribute("stroke-width", "2");
         path.setAttribute("stroke-linecap", "round");
         path.setAttribute("stroke-linejoin", "round");
         svg.appendChild(path);
       };
 
-      // Draw crisp elbow line between any parent and child visible on screen
       const visibleCards = container.querySelectorAll("[data-person-id]");
       visibleCards.forEach(cardEl => {
         const childId = cardEl.getAttribute("data-person-id");
@@ -762,12 +763,10 @@ function getGreatGrandparents(person) {
         const childTop = getAnchor(childId, "top");
         if (!childTop) return;
 
-        // Find which of this child's listed parents are currently rendered above them
         const parentIds = [child.father_id, child.mother_id].filter(Boolean);
         parentIds.forEach(pid => {
           const parentBottom = getAnchor(pid, "bottom");
           if (!parentBottom) return;
-          // Only draw if parent is genuinely above the child
           if (parentBottom.y >= childTop.y - 4) return;
 
           const midY = parentBottom.y + (childTop.y - parentBottom.y) / 2;
@@ -776,9 +775,9 @@ function getGreatGrandparents(person) {
         });
       });
     }
-    
+
     // =========================================================
-    // RENDER HOURGLASS (Synchronized Axis Grid)
+    // RENDER HOURGLASS
     // =========================================================
     function renderHourglass(subjectId) {
       const subject = getPerson(subjectId);
@@ -790,12 +789,12 @@ function getGreatGrandparents(person) {
       const container = document.getElementById("hourglass-container");
       container.innerHTML = "";
 
+      const greatGrandparents = getGreatGrandparents(subject);
       const grandparents = getGrandparents(subject);
       const parents = getParents(subject);
       const siblingEntries = getSiblingEntries(subject);
       const partners = getPartnerEntries(subject);
       const children = getChildren(subject);
-      const greatGrandparents = getGreatGrandparents(subject);
 
       // 0. GREAT-GRANDPARENTS ROW
       if (greatGrandparents.length > 0) {
@@ -805,7 +804,7 @@ function getGreatGrandparents(person) {
         container.appendChild(ggpLabel);
 
         const ggpRow = document.createElement("div");
-        ggpRow.className = "flex flex-nowrap justify-center gap-3";
+        ggpRow.className = "flex flex-nowrap justify-center gap-3 mb-12";
         greatGrandparents.forEach(ggp => {
           const wrap = document.createElement("div");
           wrap.className = "w-[175px] shrink-0";
@@ -813,12 +812,8 @@ function getGreatGrandparents(person) {
           ggpRow.appendChild(wrap);
         });
         container.appendChild(ggpRow);
-
-        const vLine = document.createElement("div");
-        vLine.className = "connector-v h-7";
-        container.appendChild(vLine);
       }
-      
+
       // 1. GRANDPARENTS ROW
       if (grandparents.length > 0) {
         const gpLabel = document.createElement("div");
@@ -827,7 +822,7 @@ function getGreatGrandparents(person) {
         container.appendChild(gpLabel);
 
         const gpRow = document.createElement("div");
-        gpRow.className = "flex flex-nowrap justify-center gap-3";
+        gpRow.className = "flex flex-nowrap justify-center gap-3 mb-12";
         grandparents.forEach(gp => {
           const wrap = document.createElement("div");
           wrap.className = "w-[185px] shrink-0";
@@ -835,10 +830,6 @@ function getGreatGrandparents(person) {
           gpRow.appendChild(wrap);
         });
         container.appendChild(gpRow);
-
-        const vLine = document.createElement("div");
-        vLine.className = "connector-v h-7";
-        container.appendChild(vLine);
       }
 
       // 2. PARENTS ROW (Midpoint between bio parents locked over Subject center via 3-column axis-grid)
@@ -850,7 +841,7 @@ function getGreatGrandparents(person) {
 
         const parentIds = new Set(parents.map(p => p.id));
         const pGrid = document.createElement("div");
-        pGrid.className = "axis-grid items-center";
+        pGrid.className = "axis-grid items-center mb-12";
 
         const pLeft = document.createElement("div");
         pLeft.className = "flex items-center justify-end gap-2 pr-2";
@@ -867,7 +858,6 @@ function getGreatGrandparents(person) {
           const p1Steps = getPartnerEntries(p1).filter(e => !parentIds.has(e.person.id));
           const p2Steps = getPartnerEntries(p2).filter(e => !parentIds.has(e.person.id));
 
-          // Left side: Step-partners of p1 (far left) + p1 right next to center badge
           p1Steps.forEach(entry => {
             const spWrap = document.createElement("div");
             spWrap.className = "sibling-branch w-[175px] shrink-0";
@@ -880,11 +870,9 @@ function getGreatGrandparents(person) {
           w1.appendChild(createNodeCard(p1, "ancestor"));
           pLeft.appendChild(w1);
 
-          // Exact center column: the relationship heart/badge between bio parents
           const relStatus = getPartnerStatus(p1, p2);
           pCenter.appendChild(renderRelationBadge(relStatus, false));
 
-          // Right side: p2 right next to center badge + step-partners of p2 (far right)
           const w2 = document.createElement("div");
           w2.className = "w-[185px] shrink-0";
           w2.appendChild(createNodeCard(p2, "ancestor"));
@@ -898,7 +886,6 @@ function getGreatGrandparents(person) {
             pRight.appendChild(spWrap);
           });
         } else {
-          // Single listed parent sits dead-center over the Subject
           const p1 = parents[0];
           const p1Steps = getPartnerEntries(p1).filter(e => !parentIds.has(e.person.id));
           const w1 = document.createElement("div");
@@ -919,19 +906,14 @@ function getGreatGrandparents(person) {
         pGrid.appendChild(pCenter);
         pGrid.appendChild(pRight);
         container.appendChild(pGrid);
-
-        const vLine = document.createElement("div");
-        vLine.className = "connector-v h-8";
-        container.appendChild(vLine);
       }
 
-      // Row Header for the main row
+      // 3. MIDDLE ROW HEADER + SUBJECT & SIBLINGS
       const mLabel = document.createElement("div");
       mLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-2";
       mLabel.textContent = siblingEntries.length > 0 ? "Subject & Siblings" : "Subject";
       container.appendChild(mLabel);
-      
-      // 3. MIDDLE ROW: Subject locked dead-center in 3-column axis-grid; siblings sorted oldest→youngest
+
       const mGrid = document.createElement("div");
       mGrid.className = "axis-grid items-start";
 
@@ -999,7 +981,6 @@ function getGreatGrandparents(person) {
 
       leftSiblings.forEach(e => mLeft.appendChild(buildSiblingColumn(e)));
 
-      // Subject column (multi-partner side-by-side layout OR single-partner stacked layout)
       const useMultiPartnerLayout = partners.length > 1;
       const subjectCol = document.createElement("div");
       subjectCol.className = useMultiPartnerLayout
@@ -1067,14 +1048,10 @@ function getGreatGrandparents(person) {
       mGrid.appendChild(mRight);
       container.appendChild(mGrid);
 
-      // 4 & 5. CHILDREN + PARTNERS + GRANDCHILDREN (inside the same synchronized scroll stage, centered under Subject)
+      // 4 & 5. CHILDREN + PARTNERS + GRANDCHILDREN
       if (!useMultiPartnerLayout && children.length > 0) {
-        const vLine = document.createElement("div");
-        vLine.className = "connector-v h-8";
-        container.appendChild(vLine);
-
         const cLabel = document.createElement("div");
-        cLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-3";
+        cLabel.className = "text-[11px] font-semibold uppercase tracking-widest text-slate-400 mt-12 mb-3";
         cLabel.textContent = children.length > 1 ? "Children & Families" : "Child & Family";
         container.appendChild(cLabel);
 
@@ -1118,13 +1095,19 @@ function getGreatGrandparents(person) {
         container.appendChild(branchesRow);
       }
 
-      // Snap the shared scroll container so Subject sits dead-center in the viewport
-      requestAnimationFrame(centerStageScroll);
+      // Draw multi-branch SVG lines, then center viewport horizontally & vertically on Subject
+      requestAnimationFrame(() => {
+        drawConnectorLines();
+        centerStageScroll();
+      });
     }
 
-    // Re-center gracefully if user resizes the browser window
+    // Re-draw lines & re-center gracefully if user resizes the browser window
     window.addEventListener("resize", () => {
-      if (PEOPLE.length > 0) centerStageScroll();
+      if (PEOPLE.length > 0) {
+        drawConnectorLines();
+        centerStageScroll();
+      }
     });
 
     // =========================================================
@@ -1339,7 +1322,7 @@ function getGreatGrandparents(person) {
       }
     });
 
-   document.getElementById("reset-btn").addEventListener("click", () => {
+    document.getElementById("reset-btn").addEventListener("click", () => {
       if (PEOPLE.length === 0) return;
       renderHourglass(currentSubjectId);
       requestAnimationFrame(() => centerStageScroll(true));
