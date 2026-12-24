@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Evans &amp; Findlay Family Tree</title>
   <!-- Load Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -12,6 +12,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <!-- Load PapaParse for safe CSV parsing -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <!-- Load Panzoom for map-style panning, momentum & pinch-to-zoom -->
+  <script src="https://unpkg.com/panzoom@9.4.3/dist/panzoom.min.js"></script>
   <!-- Load private password configuration -->
   <script src="config.js"></script>
   <script>
@@ -39,6 +41,7 @@
       background-color: #f8f7f4;
       color: #1e293b;
       -webkit-font-smoothing: antialiased;
+      overflow: hidden;
     }
 
     .node-card {
@@ -75,7 +78,7 @@
       box-shadow: 0 0 0 3px rgba(31, 78, 61, 0.18), 0 8px 20px -4px rgba(31, 78, 61, 0.22);
     }
 
-    /* Locked 3-column symmetry grid: keeps Subject & Parents midpoint dead-center regardless of uneven siblings */
+    /* Locked 3-column symmetry grid */
     .axis-grid {
       display: grid;
       grid-template-columns: 1fr auto 1fr;
@@ -84,10 +87,10 @@
       min-width: 100%;
     }
 
-    /* Full-width alternating generation bands (whisper-light grey) */
+    /* Full-width alternating generation bands */
     .gen-band {
       width: 100%;
-      padding: 1rem 2rem 2.5rem;
+      padding: 1rem 3rem 2.5rem;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -100,10 +103,34 @@
       background-color: #f8fafc;
     }
 
-    /* Dynamic SVG connector overlay layer */
+    /* Map viewport & transform canvas */
+    #map-viewport {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #f8fafc;
+      touch-action: none;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #map-viewport:active {
+      cursor: grabbing;
+    }
+
     #hourglass-container {
       position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: stretch;
+      min-width: 100%;
+      width: max-content;
+      padding: 80px 120px 120px;
+      transform-origin: 0 0;
     }
+
     #tree-lines-svg {
       position: absolute;
       inset: 0;
@@ -127,18 +154,9 @@
     .gen-band-grey .gen-header {
       background-color: #f8fafc;
     }
-
-    #stage-scroll {
-      cursor: grab;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-    #stage-scroll:active {
-      cursor: grabbing;
-    }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="h-[100dvh] flex flex-col overflow-hidden">
 
   <!-- =========================================================
        LOCK SCREEN ("Log in once" password gate)
@@ -176,7 +194,7 @@
   </div>
 
   <!-- =========================================================
-       MAIN APP SHELL (Locked to viewport height for 2D canvas pan)
+       MAIN APP SHELL (Header + Map Viewport + Bottom Bar)
   ========================================================== -->
   <div id="app" class="hidden flex-col h-[100dvh] overflow-hidden">
 
@@ -255,8 +273,8 @@
       </div>
     </header>
 
-    <!-- Main Hourglass Stage -->
-    <main class="flex-1 w-full flex flex-col overflow-hidden">
+    <!-- Main Map Stage -->
+    <main class="flex-1 w-full flex flex-col overflow-hidden relative">
       <!-- Loading State -->
       <div id="loading-state" class="w-full max-w-md mx-auto py-20 flex flex-col items-center justify-center text-center px-4">
         <div class="w-10 h-10 border-4 border-sage border-t-forest rounded-full animate-spin mb-4"></div>
@@ -282,16 +300,16 @@
         </button>
       </div>
 
-      <!-- SHARED 2D SCROLL STAGE (Unified X/Y canvas with free-form diagonal pan) -->
-      <div id="stage-scroll" class="hidden flex-1 w-full h-full overflow-auto no-scrollbar border-t border-slate-200/80">
-        <div id="hourglass-container" class="flex flex-col items-stretch w-max min-w-full mx-auto pb-20"></div>
+      <!-- MAP VIEWPORT (Panzoom canvas with momentum & pinch-to-zoom) -->
+      <div id="map-viewport" class="hidden">
+        <div id="hourglass-container"></div>
       </div>
     </main>
 
     <!-- Fixed Bottom Bar: Centred on [Name] + Search Button -->
-    <div id="bottom-bar" class="hidden fixed inset-x-0 bottom-0 z-30 bg-forest-soft/95 backdrop-blur-md text-white border-t border-forest-soft-border shadow-[0_-4px_20px_rgba(31,78,61,0.12)]">
+    <div id="bottom-bar" class="hidden shrink-0 z-30 bg-forest-soft text-white border-t border-forest-soft-border shadow-[0_-4px_20px_rgba(31,78,61,0.12)]">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
-        <!-- Tap name to smoothly re-center on current subject -->
+        <!-- Tap name to smoothly re-center on current subject & reset zoom -->
         <button
           id="recenter-name-btn"
           type="button"
@@ -386,6 +404,8 @@
     let currentSubjectId = "p01";
     let activeDrawerPersonId = null;
     let treeWidthLevel = Number(localStorage.getItem("familyTreeWidthLevel") || 0);
+    let pzInstance = null;
+    let lastPanTime = 0;
 
     async function sha256(text) {
       if (window.crypto && window.crypto.subtle) {
@@ -398,19 +418,106 @@
     }
 
     // =========================================================
+    // INITIALIZE PANZOOM MAP CANVAS
+    // =========================================================
+    function initPanzoom() {
+      const container = document.getElementById("hourglass-container");
+      if (!container || typeof panzoom !== "function") return;
+      if (pzInstance) return;
+
+      pzInstance = panzoom(container, {
+        maxZoom: 2.2,
+        minZoom: 0.35,
+        initialZoom: 1,
+        smoothScroll: true,     // Enables natural gliding momentum when flicking
+        bounds: false,
+        zoomDoubleClickSpeed: 1, // Disable double-tap zoom so card taps stay crisp
+        beforeMouseDown: (e) => {
+          // Allow dragging anywhere on the canvas, ignore only inputs/selects
+          return e.target.closest("input, select") !== null;
+        },
+        beforeWheel: (e) => {
+          // Allow scroll wheel inside search popup / profile drawer without zooming map
+          return e.target.closest("#profile-drawer, #search-popup") !== null;
+        }
+      });
+
+      // Track recent drag/pan so lifting finger after a swipe doesn't accidentally open a card
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let wasDragged = false;
+
+      const viewport = document.getElementById("map-viewport");
+      viewport.addEventListener("pointerdown", (e) => {
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        wasDragged = false;
+      }, { capture: true });
+
+      viewport.addEventListener("pointermove", (e) => {
+        if (Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) > 6) {
+          wasDragged = true;
+        }
+      }, { capture: true });
+
+      viewport.addEventListener("pointerup", () => {
+        if (wasDragged) lastPanTime = Date.now();
+      }, { capture: true });
+    }
+
+    function isClickBlockedByDrag() {
+      return Date.now() - lastPanTime < 150;
+    }
+
+    // =========================================================
+    // CENTER CAMERA ON SUBJECT (with optional smooth animation)
+    // =========================================================
+    function centerOnSubject(smooth = false) {
+      const viewport = document.getElementById("map-viewport");
+      const container = document.getElementById("hourglass-container");
+      const subjectEl = document.getElementById("subject-anchor");
+      if (!viewport || !container || !subjectEl || !pzInstance) return;
+
+      // Measure Subject's unscaled position inside #hourglass-container
+      const prevTransform = pzInstance.getTransform();
+      const targetScale = 1;
+
+      const cRect = container.getBoundingClientRect();
+      const sRect = subjectEl.getBoundingClientRect();
+
+      const scale = prevTransform.scale || 1;
+      const subjCenterX = (sRect.left - cRect.left + sRect.width / 2) / scale;
+      const subjCenterY = (sRect.top - cRect.top + sRect.height / 2) / scale;
+
+      const vpW = viewport.clientWidth;
+      const vpH = viewport.clientHeight;
+
+      const targetX = vpW / 2 - subjCenterX * targetScale;
+      const targetY = vpH / 2 - subjCenterY * targetScale;
+
+      if (smooth) {
+        pzInstance.smoothZoomAbs(vpW / 2, vpH / 2, targetScale);
+        pzInstance.smoothMoveTo(targetX, targetY);
+      } else {
+        pzInstance.zoomAbs(0, 0, targetScale);
+        pzInstance.moveTo(targetX, targetY);
+      }
+    }
+
+    // =========================================================
     // LIVE GOOGLE SHEETS CSV LOADER
     // =========================================================
     async function loadFamilyData(isManualRefresh = false) {
       const loadingEl = document.getElementById("loading-state");
       const errorEl = document.getElementById("error-state");
-      const stageScroll = document.getElementById("stage-scroll");
+      const mapViewport = document.getElementById("map-viewport");
       const bottomBar = document.getElementById("bottom-bar");
       const refreshIcon = document.getElementById("refresh-icon");
       const headerCount = document.getElementById("header-count");
 
       loadingEl.classList.remove("hidden");
       errorEl.classList.add("hidden");
-      stageScroll.classList.add("hidden");
+      mapViewport.classList.add("hidden");
       bottomBar.classList.add("hidden");
       if (isManualRefresh) {
         refreshIcon?.classList.add("animate-spin");
@@ -461,8 +568,9 @@
         }
 
         loadingEl.classList.add("hidden");
-        stageScroll.classList.remove("hidden");
+        mapViewport.classList.remove("hidden");
         bottomBar.classList.remove("hidden");
+        initPanzoom();
         renderHourglass(currentSubjectId);
       } catch (err) {
         console.error("Failed to load family tree CSV:", err);
@@ -733,7 +841,10 @@
 
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.onclick = () => openProfileDrawer(person.id);
+      btn.onclick = () => {
+        if (isClickBlockedByDrag()) return;
+        openProfileDrawer(person.id);
+      };
 
       let cardClasses =
         "node-card cursor-pointer text-left rounded-2xl bg-white border flex items-center gap-3 px-3.5 py-3 shadow-sm focus:outline-none focus:ring-2 focus:ring-forest/40 w-full min-h-[84px] h-full ";
@@ -795,6 +906,7 @@
         kidsBtn.textContent = `+${extraBadge.count} ${extraBadge.count === 1 ? "kid" : "kids"}`;
         kidsBtn.onclick = e => {
           e.stopPropagation();
+          if (isClickBlockedByDrag()) return;
           centerOnPerson(person.id);
         };
         wrapper.appendChild(kidsBtn);
@@ -809,6 +921,7 @@
           "absolute bottom-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center text-slate-400 hover:text-forest hover:bg-sage transition cursor-pointer z-10";
         centerBtn.onclick = e => {
           e.stopPropagation();
+          if (isClickBlockedByDrag()) return;
           centerOnPerson(person.id);
         };
         centerBtn.innerHTML = `
@@ -838,102 +951,7 @@
     }
 
     // =========================================================
-    // SCROLL STAGE TO DEAD-CENTER SUBJECT (HORIZONTAL + VERTICAL)
-    // =========================================================
-    function centerStageScroll(smooth = false) {
-      const stageScroll = document.getElementById("stage-scroll");
-      const subjectEl = document.getElementById("subject-anchor");
-      if (!stageScroll || !subjectEl) return;
-
-      const stageRect = stageScroll.getBoundingClientRect();
-      const subjRect = subjectEl.getBoundingClientRect();
-
-      const subjCenterX = (subjRect.left - stageRect.left) + stageScroll.scrollLeft + (subjRect.width / 2);
-      const subjCenterY = (subjRect.top - stageRect.top) + stageScroll.scrollTop + (subjRect.height / 2);
-
-      const bottomBarHeight = 56;
-      const visibleHeight = stageScroll.clientHeight - bottomBarHeight;
-
-      const targetScrollLeft = Math.max(0, subjCenterX - (stageScroll.clientWidth / 2));
-      const targetScrollTop = Math.max(0, subjCenterY - (visibleHeight / 2));
-
-      stageScroll.scrollTo({
-        left: targetScrollLeft,
-        top: targetScrollTop,
-        behavior: smooth ? "smooth" : "auto"
-      });
-    }
-
-    // =========================================================
-    // FREE-FORM DIAGONAL PANNING (Touch + Mouse)
-    // =========================================================
-    (function enableDiagonalPan() {
-      const stage = document.getElementById("stage-scroll");
-      if (!stage) return;
-
-      let isDown = false;
-      let startX = 0;
-      let startY = 0;
-      let startScrollLeft = 0;
-      let startScrollTop = 0;
-      let hasMoved = false;
-
-      // Touch panning (overrides browser axis-lock)
-      stage.addEventListener("touchstart", (e) => {
-        if (e.touches.length !== 1) return;
-        isDown = true;
-        hasMoved = false;
-        startX = e.touches[0].clientX;
-        startY = e.touches[0].clientY;
-        startScrollLeft = stage.scrollLeft;
-        startScrollTop = stage.scrollTop;
-      }, { passive: true });
-
-      stage.addEventListener("touchmove", (e) => {
-        if (!isDown || e.touches.length !== 1) return;
-        const dx = e.touches[0].clientX - startX;
-        const dy = e.touches[0].clientY - startY;
-        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) hasMoved = true;
-        if (hasMoved) {
-          e.preventDefault();
-          stage.scrollLeft = startScrollLeft - dx;
-          stage.scrollTop = startScrollTop - dy;
-        }
-      }, { passive: false });
-
-      stage.addEventListener("touchend", () => { isDown = false; });
-
-      // Mouse drag panning for desktop
-      stage.addEventListener("mousedown", (e) => {
-        if (e.target.closest("button, a, input, select")) return;
-        isDown = true;
-        hasMoved = false;
-        startX = e.clientX;
-        startY = e.clientY;
-        startScrollLeft = stage.scrollLeft;
-        startScrollTop = stage.scrollTop;
-        stage.style.cursor = "grabbing";
-      });
-
-      window.addEventListener("mousemove", (e) => {
-        if (!isDown) return;
-        const dx = e.clientX - startX;
-        const dy = e.clientY - startY;
-        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) hasMoved = true;
-        if (hasMoved) {
-          stage.scrollLeft = startScrollLeft - dx;
-          stage.scrollTop = startScrollTop - dy;
-        }
-      });
-
-      window.addEventListener("mouseup", () => {
-        isDown = false;
-        stage.style.cursor = "";
-      });
-    })();
-
-    // =========================================================
-    // DYNAMIC MULTI-BRANCH SVG CONNECTOR LINES
+    // DYNAMIC MULTI-BRANCH SVG CONNECTOR LINES (Unscaled coords)
     // =========================================================
     function drawConnectorLines() {
       const container = document.getElementById("hourglass-container");
@@ -947,6 +965,7 @@
       svg.id = "tree-lines-svg";
       container.prepend(svg);
 
+      const scale = pzInstance ? (pzInstance.getTransform().scale || 1) : 1;
       const cRect = container.getBoundingClientRect();
 
       const getAnchor = (personId, edge = "bottom") => {
@@ -954,8 +973,8 @@
         if (!el) return null;
         const r = el.getBoundingClientRect();
         return {
-          x: r.left - cRect.left + r.width / 2,
-          y: edge === "bottom" ? r.bottom - cRect.top : r.top - cRect.top
+          x: (r.left - cRect.left + r.width / 2) / scale,
+          y: (edge === "bottom" ? r.bottom - cRect.top : r.top - cRect.top) / scale
         };
       };
 
@@ -1012,7 +1031,7 @@
           const headerEl = band ? band.querySelector(".gen-header") : null;
           let turnY;
           if (headerEl) {
-            const hBottom = headerEl.getBoundingClientRect().bottom - cRect.top;
+            const hBottom = (headerEl.getBoundingClientRect().bottom - cRect.top) / scale;
             if (lineType === "step") {
               turnY = hBottom + 16;
             } else if (childRole === "nibling") {
@@ -1272,7 +1291,10 @@
           if (entry.type === "stepsibling" && entry.via) {
             const tag = document.createElement("button");
             tag.type = "button";
-            tag.onclick = () => openProfileDrawer(entry.via.id);
+            tag.onclick = () => {
+              if (isClickBlockedByDrag()) return;
+              openProfileDrawer(entry.via.id);
+            };
             tag.className =
               "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-[10px] font-medium text-amber-800 transition cursor-pointer shadow-2xs";
             tag.textContent = `via ${entry.via.first_name}`;
@@ -1280,7 +1302,10 @@
           } else if (entry.type === "halfsibling" && entry.via) {
             const tag = document.createElement("button");
             tag.type = "button";
-            tag.onclick = () => openProfileDrawer(entry.via.id);
+            tag.onclick = () => {
+              if (isClickBlockedByDrag()) return;
+              openProfileDrawer(entry.via.id);
+            };
             tag.className =
               "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-50 hover:bg-purple-100 border border-purple-200/80 text-[10px] font-medium text-purple-800 transition cursor-pointer shadow-2xs";
             tag.textContent = `via ${entry.via.first_name}`;
@@ -1430,7 +1455,10 @@
               if (entry.type === "stepchild" && entry.via) {
                 const tag = document.createElement("button");
                 tag.type = "button";
-                tag.onclick = () => openProfileDrawer(entry.via.id);
+                tag.onclick = () => {
+                  if (isClickBlockedByDrag()) return;
+                  openProfileDrawer(entry.via.id);
+                };
                 tag.className =
                   "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-[10px] font-medium text-amber-800 transition cursor-pointer shadow-2xs";
                 tag.textContent = `via ${entry.via.first_name}`;
@@ -1438,7 +1466,10 @@
               } else if (entry.type === "nibling" && entry.via) {
                 const tag = document.createElement("button");
                 tag.type = "button";
-                tag.onclick = () => openProfileDrawer(entry.via.id);
+                tag.onclick = () => {
+                  if (isClickBlockedByDrag()) return;
+                  openProfileDrawer(entry.via.id);
+                };
                 tag.className =
                   "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-200/90 text-[10px] font-medium text-slate-600 transition cursor-pointer shadow-2xs";
                 tag.textContent = `via ${entry.via.first_name}`;
@@ -1482,11 +1513,15 @@
         }
       }
 
-      // Wait two animation frames so SVG lines & layout dimensions settle before centering
+      // Reset zoom to 1 so SVG coordinates are measured cleanly, then center camera
+      if (pzInstance) {
+        pzInstance.zoomAbs(0, 0, 1);
+      }
+
       requestAnimationFrame(() => {
         drawConnectorLines();
         requestAnimationFrame(() => {
-          centerStageScroll(false);
+          centerOnSubject(false);
         });
       });
     }
@@ -1499,7 +1534,7 @@
       lastWindowWidth = window.innerWidth;
       if (widthChanged) {
         drawConnectorLines();
-        centerStageScroll(false);
+        centerOnSubject(false);
       }
     });
 
@@ -1665,7 +1700,7 @@
     // =========================================================
     document.getElementById("recenter-name-btn").addEventListener("click", () => {
       if (PEOPLE.length === 0) return;
-      centerStageScroll(true);
+      centerOnSubject(true);
     });
 
     const openSearchBtn = document.getElementById("open-search-btn");
