@@ -942,7 +942,7 @@
 
     // =========================================================
     // ALIGN AUNTS & UNCLES DIRECTLY ABOVE THEIR OWN CHILDREN
-    // (Prevents cousin connector lines from crossing)
+    // (Prevents cousin connector lines AND parent-row cards from overlapping)
     // =========================================================
     function alignAuntsAndUncles() {
       if (treeWidthLevel < 2) return;
@@ -950,45 +950,59 @@
       if (!container) return;
 
       const scale = pzInstance ? (pzInstance.getTransform().scale || 1) : 1;
-      const auntUncleCards = Array.from(container.querySelectorAll('[data-role="auntuncle"]'));
-      if (auntUncleCards.length === 0) return;
+      const parentRowCards = Array.from(
+        container.querySelectorAll('[data-role="auntuncle"], [data-role="stepparent"], [data-role="ancestor"]')
+      ).filter(el => {
+        // Only touch cards inside the immediate Parents row
+        const band = el.closest(".gen-band");
+        const header = band ? band.querySelector(".gen-header") : null;
+        return header && header.textContent.toLowerCase().includes("parent");
+      });
+
+      if (parentRowCards.length === 0) return;
 
       // Reset any previous inline shifts
-      auntUncleCards.forEach(el => {
+      parentRowCards.forEach(el => {
         el.style.transform = "";
       });
 
       const cRect = container.getBoundingClientRect();
-
-      // Group aunt/uncle cards by left vs right side of the parents row
-      const rightSide = [];
-      const leftSide = [];
       const parentAxisEl = document.getElementById("subject-anchor");
       const axisX = parentAxisEl
         ? (parentAxisEl.getBoundingClientRect().left - cRect.left + parentAxisEl.getBoundingClientRect().width / 2) / scale
         : 0;
 
-      auntUncleCards.forEach(el => {
+      const leftSide = [];
+      const rightSide = [];
+
+      parentRowCards.forEach(el => {
         const pid = el.getAttribute("data-person-id");
+        const role = el.getAttribute("data-role");
         const r = el.getBoundingClientRect();
         const currentCenterX = (r.left - cRect.left + r.width / 2) / scale;
+        const width = r.width / scale;
 
-        // Find all visible cousin cards belonging to this aunt/uncle
-        const kids = Array.from(container.querySelectorAll('[data-role="cousin"]')).filter(cEl => {
-          const cid = cEl.getAttribute("data-person-id");
-          const child = getPerson(cid);
-          return child && (child.father_id === pid || child.mother_id === pid);
-        });
+        // Default desired position is where the card already sits
+        let targetCenterX = currentCenterX;
 
-        if (kids.length === 0) return;
+        // Only aunts/uncles with visible cousins ask to move over their kids
+        if (role === "auntuncle") {
+          const kids = Array.from(container.querySelectorAll('[data-role="cousin"]')).filter(cEl => {
+            const cid = cEl.getAttribute("data-person-id");
+            const child = getPerson(cid);
+            return child && (child.father_id === pid || child.mother_id === pid);
+          });
 
-        const kidCenters = kids.map(k => {
-          const kr = k.getBoundingClientRect();
-          return (kr.left - cRect.left + kr.width / 2) / scale;
-        });
-        const targetCenterX = (Math.min(...kidCenters) + Math.max(...kidCenters)) / 2;
+          if (kids.length > 0) {
+            const kidCenters = kids.map(k => {
+              const kr = k.getBoundingClientRect();
+              return (kr.left - cRect.left + kr.width / 2) / scale;
+            });
+            targetCenterX = (Math.min(...kidCenters) + Math.max(...kidCenters)) / 2;
+          }
+        }
 
-        const item = { el, pid, currentCenterX, targetCenterX, width: r.width / scale };
+        const item = { el, pid, role, currentCenterX, targetCenterX, width };
         if (currentCenterX >= axisX) {
           rightSide.push(item);
         } else {
@@ -998,27 +1012,35 @@
 
       const GAP = 16;
 
-      // Shift right-side aunts/uncles outward (left-to-right order, no overlaps)
+      // RIGHT SIDE: Lock the biological parent in place, push step-parents & aunts/uncles outward
       rightSide.sort((a, b) => a.currentCenterX - b.currentCenterX);
       let prevRightEdge = -Infinity;
       rightSide.forEach(item => {
         let desiredCenter = item.targetCenterX;
-        const minCenter = prevRightEdge + GAP + item.width / 2;
-        if (desiredCenter < minCenter) desiredCenter = minCenter;
+        if (item.role !== "ancestor") {
+          const minCenter = prevRightEdge + GAP + item.width / 2;
+          if (desiredCenter < minCenter) desiredCenter = minCenter;
+        }
         const shiftX = desiredCenter - item.currentCenterX;
-        item.el.style.transform = `translateX(${shiftX}px)`;
+        if (Math.abs(shiftX) > 0.5) {
+          item.el.style.transform = `translateX(${shiftX}px)`;
+        }
         prevRightEdge = desiredCenter + item.width / 2;
       });
 
-      // Shift left-side aunts/uncles outward (right-to-left order, no overlaps)
+      // LEFT SIDE: Lock the biological parent in place, push step-parents & aunts/uncles outward
       leftSide.sort((a, b) => b.currentCenterX - a.currentCenterX);
       let prevLeftEdge = Infinity;
       leftSide.forEach(item => {
         let desiredCenter = item.targetCenterX;
-        const maxCenter = prevLeftEdge - GAP - item.width / 2;
-        if (desiredCenter > maxCenter) desiredCenter = maxCenter;
+        if (item.role !== "ancestor") {
+          const maxCenter = prevLeftEdge - GAP - item.width / 2;
+          if (desiredCenter > maxCenter) desiredCenter = maxCenter;
+        }
         const shiftX = desiredCenter - item.currentCenterX;
-        item.el.style.transform = `translateX(${shiftX}px)`;
+        if (Math.abs(shiftX) > 0.5) {
+          item.el.style.transform = `translateX(${shiftX}px)`;
+        }
         prevLeftEdge = desiredCenter - item.width / 2;
       });
     }
