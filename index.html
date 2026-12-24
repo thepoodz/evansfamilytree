@@ -955,6 +955,8 @@
       const mRight = document.createElement("div");
       mRight.className = "flex flex-nowrap items-start justify-start gap-4 pl-4";
 
+      const hasAnyStepSibling = siblingEntries.some(e => e.type === "stepsibling");
+
       const leftSiblings = [];
       const rightSiblings = [];
       siblingEntries.forEach(entry => {
@@ -980,23 +982,33 @@
       }
 
       function buildSiblingColumn(entry) {
+        // Outer wrapper reserves a uniform slot ABOVE the green relationship box
+        // so "via [Name]" sits outside the box and every box in the row aligns cleanly
+        const outerWrap = document.createElement("div");
+        outerWrap.className = "w-[205px] shrink-0 flex flex-col items-center";
+
+        if (hasAnyStepSibling) {
+          const pillSlot = document.createElement("div");
+          pillSlot.className = "h-6 mb-1.5 flex items-center justify-center";
+          if (entry.type === "stepsibling") {
+            const stepParent = getConnectingStepParent(entry.person);
+            if (stepParent) {
+              const tag = document.createElement("button");
+              tag.type = "button";
+              tag.onclick = () => openProfileDrawer(stepParent.id);
+              tag.className =
+                "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-[10px] font-medium text-amber-800 transition cursor-pointer shadow-2xs";
+              tag.textContent = `via ${stepParent.first_name}`;
+              pillSlot.appendChild(tag);
+            }
+          }
+          outerWrap.appendChild(pillSlot);
+        }
+
         // Non-selected relationship box uses the soft muted sage green
         const col = document.createElement("div");
         col.className =
-          "w-[205px] shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-sage/55 border border-sage-border shadow-xs";
-
-        if (entry.type === "stepsibling") {
-          const stepParent = getConnectingStepParent(entry.person);
-          if (stepParent) {
-            const tag = document.createElement("button");
-            tag.type = "button";
-            tag.onclick = () => openProfileDrawer(stepParent.id);
-            tag.className =
-              "mb-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-[10px] font-medium text-amber-800 transition cursor-pointer";
-            tag.textContent = `via ${stepParent.first_name}`;
-            col.appendChild(tag);
-          }
-        }
+          "w-full flex flex-col items-center p-3.5 rounded-3xl bg-sage/55 border border-sage-border shadow-xs";
 
         col.appendChild(createNodeCard(entry.person, entry.type));
 
@@ -1011,10 +1023,18 @@
           col.appendChild(pRow);
         }
 
-        return col;
+        outerWrap.appendChild(col);
+        return outerWrap;
       }
 
       leftSiblings.forEach(e => mLeft.appendChild(buildSiblingColumn(e)));
+
+      // Add matching spacer above the Subject box whenever step-siblings are present
+      if (hasAnyStepSibling) {
+        const subjectPillSpacer = document.createElement("div");
+        subjectPillSpacer.className = "h-6 mb-1.5";
+        mCenter.appendChild(subjectPillSpacer);
+      }
 
       const hasMultiplePartners = partners.length > 1;
       // Selected Subject relationship box uses a natural, earthy leaf green
