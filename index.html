@@ -1117,42 +1117,25 @@
         const isChildHalf = childRole === "halfsibling";
 
         const parentIds = [child.father_id, child.mother_id].filter(Boolean);
-        parentIds.forEach(pid => {
-          const parentEl = container.querySelector(`[data-person-id="${pid}"]`);
-          const parentBottom = getAnchor(pid, "bottom");
-          if (!parentBottom || !parentEl) return;
-          if (parentBottom.y >= childTop.y - 4) return;
+        let parentIds = [child.father_id, child.mother_id].filter(Boolean);
 
-          const parentRole = parentEl.getAttribute("data-role") || "";
-          const isParentStep = parentRole === "stepparent";
-
-          let lineType = "default";
-          if (isChildStep || isParentStep) {
-            lineType = "step";
-          } else if (isChildHalf) {
-            lineType = "half";
-          }
-
-          const band = cardEl.closest(".gen-band");
-          const headerEl = band ? band.querySelector(".gen-header") : null;
-          let turnY;
-          if (headerEl) {
-            const hBottom = (headerEl.getBoundingClientRect().bottom - cRect.top) / scale;
-            if (lineType === "step") {
-              turnY = hBottom + 16;
-            } else if (childRole === "nibling" || childRole === "cousin") {
-              const laneIndex = assignLane(band, pid);
-              turnY = hBottom + 18 + (laneIndex * 10);
-            } else {
-              turnY = hBottom + 32;
+        // If the child has two visible parents stacked vertically (same column),
+        // only draw the connector line from the bottom spouse to avoid double lines.
+        if (parentIds.length === 2) {
+          const p0Bottom = getAnchor(parentIds[0], "bottom");
+          const p1Bottom = getAnchor(parentIds[1], "bottom");
+          if (p0Bottom && p1Bottom) {
+            const isStackedVertically =
+              Math.abs(p0Bottom.x - p1Bottom.x) < 15 &&
+              Math.abs(p0Bottom.y - p1Bottom.y) > 20;
+            if (isStackedVertically) {
+              // Keep only the lower (larger y) spouse
+              parentIds = [p0Bottom.y > p1Bottom.y ? parentIds[0] : parentIds[1]];
             }
-          } else {
-            turnY = childTop.y - (lineType === "step" ? 32 : 16);
           }
+        }
 
-          const d = `M ${parentBottom.x} ${parentBottom.y} V ${turnY} H ${childTop.x} V ${childTop.y}`;
-          addPath(d, lineType);
-        });
+        parentIds.forEach(pid => {
       });
     }
 
