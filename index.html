@@ -273,9 +273,9 @@
         </button>
       </div>
 
-      <!-- SHARED HORIZONTAL SCROLL STAGE (Keeps all generations locked in sync) -->
-      <div id="stage-scroll" class="hidden w-full overflow-x-auto no-scrollbar border-t border-slate-200/80">
-        <div id="hourglass-container" class="flex flex-col items-stretch w-max min-w-full mx-auto"></div>
+     <!-- SHARED 2D SCROLL STAGE (Allows smooth diagonal panning) -->
+      <div id="stage-scroll" class="hidden flex-1 w-full h-full overflow-auto no-scrollbar border-t border-slate-200/80" style="touch-action: pan-x pan-y;">
+        <div id="hourglass-container" class="flex flex-col items-stretch w-max min-w-full mx-auto pb-20"></div>
       </div>
     </main>
 
