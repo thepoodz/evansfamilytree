@@ -242,6 +242,7 @@
               >
                 <option value="0" class="text-slate-900 bg-white">Width: Core (0)</option>
                 <option value="1" class="text-slate-900 bg-white">Width: Extended (1)</option>
+                <option value="2" class="text-slate-900 bg-white">Width: Cousins (2)</option>
               </select>
             </div>
 
@@ -866,6 +867,8 @@
           ? `<span class="text-[10px] uppercase tracking-wider font-medium text-amber-600/80">Step-parent</span>`
           : role === "auntuncle"
           ? `<span class="text-[10px] uppercase tracking-wider font-medium text-slate-400">Aunt / Uncle</span>`
+          : role === "cousin"
+          ? `<span class="text-[10px] uppercase tracking-wider font-medium text-slate-400">Cousin</span>`
           : role === "nibling"
           ? `<span class="text-[10px] uppercase tracking-wider font-medium text-slate-400">Niece / Nephew</span>`
           : "";
@@ -1021,7 +1024,7 @@
             const hBottom = (headerEl.getBoundingClientRect().bottom - cRect.top) / scale;
             if (lineType === "step") {
               turnY = hBottom + 16;
-            } else if (childRole === "nibling") {
+            } else if (childRole === "nibling" || childRole === "cousin") {
               turnY = hBottom + 24;
             } else {
               turnY = hBottom + 32;
@@ -1231,8 +1234,40 @@
         container.appendChild(band);
       }
 
-      // 3. MIDDLE ROW: SUBJECT & SIBLINGS
-      const mLabel = siblingEntries.length > 0 ? "Subject & Siblings" : "Subject";
+      // 3. MIDDLE ROW: SUBJECT, SIBLINGS & (LEVEL 2) COUSINS
+      const leftCousins = [];
+      const rightCousins = [];
+      const seenCousins = new Set([subject.id, ...siblingEntries.map(e => e.person.id)]);
+
+      if (treeWidthLevel >= 2 && parents.length > 0) {
+        const collectCousinsForParent = (parent, targetList) => {
+          const auntsUncles = getSiblingEntries(parent)
+            .filter(e => e.type !== "stepsibling")
+            .sort((a, b) => compareByAge(a.person, b.person));
+          auntsUncles.forEach(auEntry => {
+            getChildren(auEntry.person)
+              .sort((a, b) => compareByAge(a, b))
+              .forEach(cousin => {
+                if (!seenCousins.has(cousin.id)) {
+                  seenCousins.add(cousin.id);
+                  targetList.push({ person: cousin, type: "cousin", via: auEntry.person });
+                }
+              });
+          });
+        };
+
+        if (parents.length === 2) {
+          collectCousinsForParent(parents[0], leftCousins);
+          collectCousinsForParent(parents[1], rightCousins);
+        } else {
+          collectCousinsForParent(parents[0], leftCousins);
+        }
+      }
+
+      const hasCousins = leftCousins.length > 0 || rightCousins.length > 0;
+      const mLabel = hasCousins
+        ? (siblingEntries.length > 0 ? "Subject, Siblings & Cousins" : "Subject & Cousins")
+        : (siblingEntries.length > 0 ? "Subject & Siblings" : "Subject");
       const mBand = createGenerationBand(mLabel, bandIndex++);
 
       const mGrid = document.createElement("div");
@@ -1248,9 +1283,8 @@
       const mRight = document.createElement("div");
       mRight.className = "flex flex-nowrap items-start justify-start gap-4 pl-4";
 
-      const hasAnyViaPill = siblingEntries.some(
-        e => e.type === "stepsibling" || e.type === "halfsibling"
-      );
+      const hasAnyViaPill =
+        siblingEntries.some(e => e.type === "stepsibling" || e.type === "halfsibling") || hasCousins;
 
       const leftSiblings = [];
       const rightSiblings = [];
@@ -1263,6 +1297,42 @@
       });
       leftSiblings.sort((a, b) => compareByAge(a.person, b.person));
       rightSiblings.sort((a, b) => compareByAge(a.person, b.person));
+
+      function buildCousinColumn(entry) {
+        const kidsCount = getChildren(entry.person).length;
+        const outerWrap = document.createElement("div");
+        outerWrap.className = "w-[180px] shrink-0 flex flex-col items-center opacity-90 pb-2";
+
+        if (hasAnyViaPill) {
+          const pillSlot = document.createElement("div");
+          pillSlot.className = "h-6 mb-1.5 flex items-center justify-center";
+          if (entry.via) {
+            const tag = document.createElement("button");
+            tag.type = "button";
+            tag.onclick = () => {
+              if (isClickBlockedByDrag()) return;
+              openProfileDrawer(entry.via.id);
+            };
+            tag.className =
+              "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-200/90 text-[10px] font-medium text-slate-600 transition cursor-pointer shadow-2xs";
+            tag.textContent = `via ${entry.via.first_name}`;
+            pillSlot.appendChild(tag);
+          }
+          outerWrap.appendChild(pillSlot);
+        }
+
+        const cardSlot = document.createElement("div");
+        cardSlot.className = "w-full flex";
+        cardSlot.appendChild(
+          createNodeCard(
+            entry.person,
+            "cousin",
+            kidsCount > 0 ? { count: kidsCount, label: `${kidsCount} ${kidsCount === 1 ? "child" : "children"}` } : null
+          )
+        );
+        outerWrap.appendChild(cardSlot);
+        return outerWrap;
+      }
 
       function buildSiblingColumn(entry) {
         const sPartners = getPartnerEntries(entry.person);
@@ -1377,9 +1447,25 @@
         });
       }
 
+      // Left side: Left cousins (farther out) -> Left siblings (closer to subject)
+      leftCousins.forEach(e => mLeft.appendChild(buildCousinColumn(e)));
+      if (leftCousins.length > 0 && leftSiblings.length > 0) {
+        const sep = document.createElement("div");
+        sep.className = "w-4 shrink-0";
+        mLeft.appendChild(sep);
+      }
       leftSiblings.forEach(e => mLeft.appendChild(buildSiblingColumn(e)));
+
       mCenter.appendChild(subjectCol);
+
+      // Right side: Right siblings (closer to subject) -> Right cousins (farther out)
       rightSiblings.forEach(e => mRight.appendChild(buildSiblingColumn(e)));
+      if (rightSiblings.length > 0 && rightCousins.length > 0) {
+        const sep = document.createElement("div");
+        sep.className = "w-4 shrink-0";
+        mRight.appendChild(sep);
+      }
+      rightCousins.forEach(e => mRight.appendChild(buildCousinColumn(e)));
 
       mGrid.appendChild(mLeft);
       mGrid.appendChild(mCenter);
