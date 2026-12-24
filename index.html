@@ -87,23 +87,23 @@
       min-width: 100%;
     }
 
-    /* Full-width alternating generation bands */
+    /* Full-width alternating generation bands (whisper-light grey) */
     .gen-band {
       width: 100%;
-      padding: 1rem 2rem 2.25rem;
+      padding: 1rem 2rem 2.5rem;
       display: flex;
       flex-direction: column;
       align-items: center;
-      border-bottom: 1px solid #e2e8f0;
+      border-bottom: 1px solid #eef2f6;
     }
     .gen-band-white {
       background-color: #ffffff;
     }
     .gen-band-grey {
-      background-color: #f1f5f9;
+      background-color: #f8fafc;
     }
 
-    /* Dynamic SVG connector overlay layer behind cards */
+    /* Dynamic SVG connector overlay layer */
     #hourglass-container {
       position: relative;
     }
@@ -115,22 +115,21 @@
       pointer-events: none;
       z-index: 1;
     }
-    /* Keep cards and headers sitting cleanly on top of the SVG lines */
     .gen-band > * {
       position: relative;
       z-index: 2;
     }
-    /* Give row headers a subtle pill backdrop so vertical lines dropping past them stay unobtrusive */
+    /* Pill backdrop on row headers so vertical lines passing behind stay clean */
     .gen-header {
       padding: 0.15rem 0.75rem;
       border-radius: 9999px;
-      margin-bottom: 2.75rem; /* Dedicated lane below the header for horizontal bars */
+      margin-bottom: 3rem; /* Open lane below header for horizontal connector bars */
     }
     .gen-band-white .gen-header {
       background-color: #ffffff;
     }
     .gen-band-grey .gen-header {
-      background-color: #f1f5f9;
+      background-color: #f8fafc;
     }
   </style>
 </head>
@@ -279,7 +278,7 @@
       </div>
 
       <!-- SHARED HORIZONTAL SCROLL STAGE (Keeps all generations locked in sync) -->
-      <div id="stage-scroll" class="hidden w-full overflow-x-auto no-scrollbar border-t border-slate-200">
+      <div id="stage-scroll" class="hidden w-full overflow-x-auto no-scrollbar border-t border-slate-200/80">
         <div id="hourglass-container" class="flex flex-col items-stretch w-max min-w-full mx-auto"></div>
       </div>
     </main>
@@ -320,7 +319,7 @@
       "https://docs.google.com/spreadsheets/d/e/2PACX-1vR5u9QtM6Yf45huvfqvtlqo-e_lSoD8DSFxCBrXRdCVPesqBOmNoEQWTAVKZQg7tVzBLGSRfoR3TqsF/pub?gid=0&single=true&output=csv";
 
     // PASTE YOUR 64-CHARACTER SHA-256 PASSWORD HASH HERE:
-    const PASSWORD_SHA256 = "REPLACE_WITH_YOUR_SHA256_HASH";
+    const PASSWORD_SHA256 = "23f5839dd6ed94ed644e4071f46c66b12328592fe0ae4b4bfce68839404e4cad";
 
     let PEOPLE = [];
     let peopleById = {};
@@ -704,7 +703,7 @@
       return wrapper;
     }
 
-    // Helper to wrap any generation row in an alternating white / soft-grey full-width band
+    // Helper to wrap any generation row in an alternating white / ultra-light grey band
     function createGenerationBand(headerText, rowIndex) {
       const band = document.createElement("section");
       const isGrey = rowIndex % 2 === 1;
@@ -743,7 +742,7 @@
 
     // =========================================================
     // DYNAMIC MULTI-BRANCH SVG CONNECTOR LINES
-    // Lines drop straight down past the header, THEN move horizontally in the lane right above the cards
+    // Drops vertically past header, turns horizontally in the dedicated lane above the child row
     // =========================================================
     function drawConnectorLines() {
       const container = document.getElementById("hourglass-container");
@@ -806,9 +805,9 @@
 
           const isStepLine = isChildStep || isParentStep;
 
-          // Route the horizontal turn strictly BELOW the section header (22px above the child card)
-          // Step lines sit 6px higher (28px above) so they never overlap direct lines
-          const turnY = childTop.y - (isStepLine ? 28 : 22);
+          // Horizontal turn sits cleanly BELOW the header in the open lane above the child card
+          // Step lines sit 6px higher so they never overlap direct lines
+          const turnY = childTop.y - (isStepLine ? 30 : 22);
 
           const d = `M ${parentBottom.x} ${parentBottom.y} V ${turnY} H ${childTop.x} V ${childTop.y}`;
           addPath(d, isStepLine);
@@ -817,7 +816,7 @@
     }
 
     // =========================================================
-    // RENDER HOURGLASS (Dynamic All-Generation Alternating Bands)
+    // RENDER HOURGLASS (All generations always get their own row)
     // =========================================================
     function renderHourglass(subjectId) {
       const subject = getPerson(subjectId);
@@ -998,7 +997,7 @@
       function buildSiblingColumn(entry) {
         const col = document.createElement("div");
         col.className =
-          "sibling-branch w-[205px] shrink-0 flex flex-col items-center p-3 rounded-3xl bg-white/80 border border-slate-200/80 shadow-xs";
+          "sibling-branch w-[205px] shrink-0 flex flex-col items-center p-3 rounded-3xl bg-white/90 border border-slate-200/80 shadow-xs";
 
         if (entry.type === "stepsibling") {
           const stepParent = getConnectingStepParent(entry.person);
@@ -1025,60 +1024,20 @@
 
       leftSiblings.forEach(e => mLeft.appendChild(buildSiblingColumn(e)));
 
-      const useMultiPartnerLayout = partners.length > 1;
       const subjectCol = document.createElement("div");
-      subjectCol.className = useMultiPartnerLayout
-        ? "shrink-0 flex flex-col items-center p-4 rounded-3xl bg-sage/55 border border-sage-border shadow-sm"
-        : "w-[225px] shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-sage/55 border border-sage-border shadow-sm";
+      subjectCol.className =
+        "w-[225px] shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-sage/55 border border-sage-border shadow-sm";
 
       const subjectCardWrap = document.createElement("div");
-      subjectCardWrap.className = useMultiPartnerLayout ? "w-[215px]" : "w-full";
+      subjectCardWrap.className = "w-full";
       subjectCardWrap.appendChild(createNodeCard(subject, "subject"));
       subjectCol.appendChild(subjectCardWrap);
 
-      if (useMultiPartnerLayout) {
-        const vLine = document.createElement("div");
-        vLine.className = "connector-v h-4";
-        subjectCol.appendChild(vLine);
-
-        const partnersRow = document.createElement("div");
-        partnersRow.className = "flex flex-nowrap items-start gap-3";
-
-        partners.forEach(pEntry => {
-          const pCol = document.createElement("div");
-          pCol.className =
-            "w-[205px] shrink-0 flex flex-col items-center p-3 rounded-2xl bg-white/80 border border-sage-border/70";
-          pCol.appendChild(renderRelationBadge(pEntry.status, true));
-          pCol.appendChild(createNodeCard(pEntry.person, "spouse"));
-
-          const sharedKids = children
-            .filter(k => k.mother_id === pEntry.person.id || k.father_id === pEntry.person.id)
-            .sort(compareByAge);
-
-          if (sharedKids.length > 0) {
-            const kLine = document.createElement("div");
-            kLine.className = "connector-v h-4";
-            pCol.appendChild(kLine);
-
-            const kLabel = document.createElement("div");
-            kLabel.className = "text-[10px] font-semibold uppercase tracking-widest text-slate-400 mb-1.5";
-            kLabel.textContent = sharedKids.length > 1 ? "Children" : "Child";
-            pCol.appendChild(kLabel);
-
-            const kCol = document.createElement("div");
-            kCol.className = "w-full flex flex-col gap-2";
-            sharedKids.forEach(k => kCol.appendChild(createNodeCard(k, "descendant")));
-            pCol.appendChild(kCol);
-          }
-          partnersRow.appendChild(pCol);
-        });
-        subjectCol.appendChild(partnersRow);
-      } else {
-        partners.forEach(entry => {
-          subjectCol.appendChild(renderRelationBadge(entry.status, true));
-          subjectCol.appendChild(createNodeCard(entry.person, "spouse"));
-        });
-      }
+      // Show ALL partners stacked cleanly under the subject card
+      partners.forEach(entry => {
+        subjectCol.appendChild(renderRelationBadge(entry.status, true));
+        subjectCol.appendChild(createNodeCard(entry.person, "spouse"));
+      });
 
       mCenter.appendChild(subjectCol);
       rightSiblings.forEach(e => mRight.appendChild(buildSiblingColumn(e)));
@@ -1089,8 +1048,8 @@
       mBand.appendChild(mGrid);
       container.appendChild(mBand);
 
-      // 4+. DYNAMIC DESCENDANT GENERATIONS
-      if (!useMultiPartnerLayout && children.length > 0) {
+      // 4+. DYNAMIC DESCENDANT GENERATIONS (ALWAYS runs—even if subject has multiple partners)
+      if (children.length > 0) {
         let currentGen = children.slice().sort(compareByAge);
         let genDepth = 1;
         const visitedDesc = new Set([subject.id]);
@@ -1112,7 +1071,7 @@
 
             const unit = document.createElement("div");
             unit.className =
-              "w-[210px] shrink-0 flex flex-col items-center p-3 rounded-3xl bg-white/80 border border-slate-200/80 shadow-xs";
+              "w-[210px] shrink-0 flex flex-col items-center p-3 rounded-3xl bg-white/90 border border-slate-200/80 shadow-xs";
 
             unit.appendChild(createNodeCard(person, "descendant"));
             pPartners.forEach(entry => {
