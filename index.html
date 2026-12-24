@@ -1527,6 +1527,89 @@ window.addEventListener("resize", () => {
     document.getElementById("refresh-btn").addEventListener("click", () => loadFamilyData(true));
     document.getElementById("retry-btn").addEventListener("click", () => loadFamilyData(true));
 
+// =========================================================
+// MOBILE MENU & CONTROLS
+// =========================================================
+const mobileMenuBtn = document.getElementById("mobile-menu-btn");
+const mobileMenu = document.getElementById("mobile-menu");
+const mobileSearchInput = document.getElementById("mobile-search-input");
+const mobileSearchResults = document.getElementById("mobile-search-results");
+
+mobileMenuBtn.addEventListener("click", () => {
+  mobileMenu.classList.toggle("hidden");
+  if (!mobileMenu.classList.contains("hidden")) {
+    mobileSearchInput.focus();
+  }
+});
+
+function renderMobileSearchDropdown(query) {
+  const q = query.trim().toLowerCase();
+  const matches = q
+    ? PEOPLE.filter(p =>
+        `${p.first_name} ${p.last_name} ${p.maiden_name} ${p.occupation}`.toLowerCase().includes(q)
+      )
+    : PEOPLE;
+
+  if (matches.length === 0) {
+    mobileSearchResults.innerHTML = `<div class="px-4 py-3 text-xs text-slate-400">No matches found</div>`;
+  } else {
+    mobileSearchResults.innerHTML = matches
+      .map(
+        p => `
+        <button
+          type="button"
+          data-id="${p.id}"
+          class="w-full px-3.5 py-2 text-left hover:bg-sage/60 flex items-center gap-2.5 transition cursor-pointer"
+        >
+          <span class="w-7 h-7 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 ${avatarPalette(p.id)}">${initials(p)}</span>
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-slate-800 truncate">${fullName(p)}</div>
+            <div class="text-[11px] text-slate-400 truncate">${lifespan(p) || p.occupation || p.id}</div>
+          </div>
+        </button>
+      `
+      )
+      .join("");
+
+    mobileSearchResults.querySelectorAll("button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-id");
+        mobileSearchInput.value = "";
+        mobileSearchResults.classList.add("hidden");
+        mobileMenu.classList.add("hidden");
+        renderHourglass(id);
+      });
+    });
+  }
+  mobileSearchResults.classList.remove("hidden");
+}
+
+mobileSearchInput.addEventListener("focus", () => renderMobileSearchDropdown(mobileSearchInput.value));
+mobileSearchInput.addEventListener("input", () => renderMobileSearchDropdown(mobileSearchInput.value));
+document.addEventListener("click", e => {
+  if (!mobileSearchInput.contains(e.target) && !mobileSearchResults.contains(e.target)) {
+    mobileSearchResults.classList.add("hidden");
+  }
+});
+
+document.getElementById("mobile-reset-btn").addEventListener("click", () => {
+  if (PEOPLE.length === 0) return;
+  mobileMenu.classList.add("hidden");
+  renderHourglass(currentSubjectId);
+  requestAnimationFrame(() => centerStageScroll(true));
+});
+
+document.getElementById("mobile-refresh-btn").addEventListener("click", () => {
+  mobileMenu.classList.add("hidden");
+  loadFamilyData(true);
+});
+
+document.getElementById("mobile-lock-btn").addEventListener("click", () => {
+  mobileMenu.classList.add("hidden");
+  lockApp();
+});
+
+    
     // =========================================================
     // PASSWORD GATE ("log in once" via localStorage)
     // =========================================================
