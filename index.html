@@ -85,7 +85,7 @@
     /* Full-width alternating generation bands (whisper-light grey) */
     .gen-band {
       width: 100%;
-      padding: 1rem 2rem 2.5rem;
+      padding: 1rem 2rem 2.5rem; /* X = 1rem (16px) above header */
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -115,10 +115,11 @@
       z-index: 2;
     }
     /* Pill backdrop on row headers so vertical lines passing behind stay clean */
+    /* Total gap below header = 3 * X = 48px (16px to yellow, 16px to grey, 16px to cards) */
     .gen-header {
       padding: 0.15rem 0.75rem;
       border-radius: 9999px;
-      margin-bottom: 3rem; /* Open lane below header for horizontal connector bars */
+      margin-bottom: 3rem;
     }
     .gen-band-white .gen-header {
       background-color: #ffffff;
@@ -736,6 +737,8 @@
 
     // =========================================================
     // DYNAMIC MULTI-BRANCH SVG CONNECTOR LINES
+    // Uses even spacing X = 16px:
+    // Header -> 16px -> Yellow Line -> 16px -> Grey Line -> 16px -> Cards
     // =========================================================
     function drawConnectorLines() {
       const container = document.getElementById("hourglass-container");
@@ -793,7 +796,18 @@
           const isParentStep = parentEl.textContent.includes("Step-parent");
           const isStepLine = isChildStep || isParentStep;
 
-          const turnY = childTop.y - (isStepLine ? 30 : 22);
+          // Measure from the band's header so the yellow line sits exactly X (16px) below the header
+          // and the grey line sits exactly X (16px) below the yellow line, leaving X (16px) above the cards
+          const band = cardEl.closest(".gen-band");
+          const headerEl = band ? band.querySelector(".gen-header") : null;
+          let turnY;
+          if (headerEl) {
+            const hBottom = headerEl.getBoundingClientRect().bottom - cRect.top;
+            turnY = isStepLine ? hBottom + 16 : hBottom + 32;
+          } else {
+            turnY = childTop.y - (isStepLine ? 32 : 16);
+          }
+
           const d = `M ${parentBottom.x} ${parentBottom.y} V ${turnY} H ${childTop.x} V ${childTop.y}`;
           addPath(d, isStepLine);
         });
