@@ -932,6 +932,7 @@ function getGenerationLabel(level, isAncestor, count) {
         const childRole = cardEl.getAttribute("data-role") || "";
         const child = getPerson(childId);
         if (!child) return;
+        if (childRole === "nibling") return;
 
         const childTop = getAnchor(childId, "top");
         if (!childTop) return;
