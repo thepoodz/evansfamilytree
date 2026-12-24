@@ -23,6 +23,8 @@
             canvas: '#f8f7f4',
             forest: '#1f4e3d',
             'forest-hover': '#163a2d',
+            'forest-soft': '#4f7a68',
+            'forest-soft-border': '#3f6454',
             sage: '#e6eee9',
             'sage-border': '#c8dad0',
             leaf: '#cde0d4',
@@ -85,7 +87,7 @@
     /* Full-width alternating generation bands (whisper-light grey) */
     .gen-band {
       width: 100%;
-      padding: 1rem 2rem 2.5rem; /* X = 1rem (16px) above header */
+      padding: 1rem 2rem 2.5rem;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -114,8 +116,6 @@
       position: relative;
       z-index: 2;
     }
-    /* Pill backdrop on row headers so vertical lines passing behind stay clean */
-    /* Total gap below header = 3 * X = 48px (16px to yellow, 16px to grey/purple, 16px to cards) */
     .gen-header {
       padding: 0.15rem 0.75rem;
       border-radius: 9999px;
@@ -171,157 +171,83 @@
   ========================================================== -->
   <div id="app" class="hidden flex-col min-h-screen">
 
-    <!-- Sticky Header -->
+    <!-- Minimal Sticky Top Header -->
     <header class="sticky top-0 z-30 bg-forest text-white border-b border-forest-hover shadow-sm">
-      <div class="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2.5 sm:gap-3">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
         <!-- Brand -->
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex items-center gap-2.5 shrink-0">
           <div class="w-9 h-9 rounded-xl bg-white/15 text-white border border-white/20 flex items-center justify-center shrink-0 shadow-sm">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-6m0 0l-4-4m4 4l4-4M12 15V3m0 0L8 7m4-4l4 4" />
             </svg>
           </div>
-          <div class="hidden min-[400px]:block min-w-0">
+          <div class="min-w-0">
             <h1 class="text-sm sm:text-base font-bold text-white truncate leading-tight">Evans &amp; Findlay</h1>
             <p id="header-count" class="text-[11px] text-white/75 truncate leading-tight">Loading...</p>
           </div>
         </div>
 
-        <!-- Always-Visible Search Bar (Mobile + Desktop) -->
-        <div class="relative flex-1 max-w-[260px] sm:max-w-[240px] sm:ml-auto group">
-          <svg class="w-4 h-4 text-white/70 group-focus-within:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          <input
-            id="search-input"
-            type="text"
-            placeholder="Jump to person..."
-            autocomplete="off"
-            class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl bg-white/15 hover:bg-white/20 focus:bg-white text-white focus:text-slate-900 placeholder-white/70 focus:placeholder-slate-400 border border-white/15 focus:border-white focus:outline-none focus:ring-2 focus:ring-white/30 transition"
-          />
-          <div id="search-results" class="hidden absolute right-0 sm:left-0 mt-1.5 w-64 sm:w-full max-h-72 overflow-y-auto bg-white text-slate-900 rounded-2xl shadow-xl border border-slate-200 py-1.5 z-40"></div>
-        </div>
-
-        <!-- Desktop Controls (Hidden on mobile) -->
-        <div class="hidden sm:flex items-center gap-2 shrink-0">
-          <select
-            id="width-select"
-            title="Tree width level"
-            aria-label="Tree width level"
-            class="py-2 pl-2.5 pr-6 text-xs font-medium rounded-xl bg-white/15 hover:bg-white/20 text-white border border-white/20 focus:border-white focus:outline-none focus:ring-2 focus:ring-white/30 transition cursor-pointer"
-          >
-            <option value="0" class="text-slate-900 bg-white">Width: Core (0)</option>
-            <option value="1" class="text-slate-900 bg-white">Width: Extended (1)</option>
-          </select>
-
+        <!-- Compact Menu Button -->
+        <div class="relative shrink-0">
           <button
-            id="reset-btn"
-            title="Re-center on current subject"
-            aria-label="Re-center on current subject"
-            class="p-2 rounded-xl text-white bg-white/15 hover:bg-white/25 border border-white/15 transition flex items-center justify-center shrink-0 cursor-pointer"
+            id="menu-btn"
+            type="button"
+            aria-label="Open menu"
+            aria-expanded="false"
+            class="p-2 rounded-xl text-white hover:bg-white/15 transition cursor-pointer"
           >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
 
-          <button
-            id="refresh-btn"
-            title="Refresh data from Google Sheets"
-            class="p-2 rounded-xl text-white/85 hover:text-white hover:bg-white/15 transition shrink-0 cursor-pointer"
+          <!-- Dropdown Menu (Tree Width, Sync, Lock) -->
+          <div
+            id="header-menu"
+            class="hidden absolute right-0 mt-2 w-60 rounded-2xl bg-forest-hover border border-white/15 shadow-2xl p-2 z-40 space-y-1"
           >
-            <svg id="refresh-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
-          </button>
+            <div class="px-2.5 pt-1.5 pb-1">
+              <label for="width-select" class="block text-[10px] uppercase tracking-wider font-semibold text-white/60 mb-1.5">View Width</label>
+              <select
+                id="width-select"
+                aria-label="Tree width level"
+                class="w-full py-2 pl-2.5 pr-6 text-xs font-medium rounded-xl bg-white/15 hover:bg-white/20 text-white border border-white/20 focus:border-white focus:outline-none focus:ring-2 focus:ring-white/30 transition cursor-pointer"
+              >
+                <option value="0" class="text-slate-900 bg-white">Width: Core (0)</option>
+                <option value="1" class="text-slate-900 bg-white">Width: Extended (1)</option>
+              </select>
+            </div>
 
-          <button
-            id="lock-btn"
-            title="Lock Tree"
-            class="p-2 rounded-xl text-white/85 hover:text-white hover:bg-white/15 transition shrink-0 cursor-pointer"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
-          </button>
-        </div>
+            <div class="h-px bg-white/10 my-1"></div>
 
-        <!-- Mobile Hamburger Button -->
-        <button
-          id="mobile-menu-btn"
-          type="button"
-          aria-label="Toggle menu"
-          class="sm:hidden p-2 rounded-xl text-white hover:bg-white/15 transition shrink-0 cursor-pointer"
-        >
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
-        </button>
-      </div>
+            <button
+              id="refresh-btn"
+              type="button"
+              class="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-white/90 hover:text-white hover:bg-white/15 transition flex items-center gap-2.5 cursor-pointer"
+            >
+              <svg id="refresh-icon" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span>Sync from Google Sheets</span>
+            </button>
 
-      <!-- Mobile Dropdown Row (Tree Width + Home + Sync + Lock) -->
-      <div id="mobile-menu" class="hidden sm:hidden border-t border-white/15 bg-forest-hover px-4 py-3">
-        <div class="flex items-center justify-between gap-2">
-          <!-- Mobile Tree Width Dropdown -->
-          <select
-            id="mobile-width-select"
-            aria-label="Tree width level"
-            class="flex-1 py-2.5 pl-3 pr-6 text-xs font-medium rounded-xl bg-white/15 text-white border border-white/20 focus:border-white focus:outline-none focus:ring-2 focus:ring-white/30 transition cursor-pointer"
-          >
-            <option value="0" class="text-slate-900 bg-white">Width: Core (0)</option>
-            <option value="1" class="text-slate-900 bg-white">Width: Extended (1)</option>
-          </select>
-
-          <!-- Home / Re-center -->
-          <button
-            id="mobile-reset-btn"
-            title="Re-center"
-            aria-label="Re-center on current subject"
-            class="p-2.5 rounded-xl text-white bg-white/15 hover:bg-white/25 transition shrink-0 cursor-pointer"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-            </svg>
-          </button>
-
-          <!-- Sync / Refresh -->
-          <button
-            id="mobile-refresh-btn"
-            title="Sync"
-            aria-label="Refresh data from Google Sheets"
-            class="p-2.5 rounded-xl text-white/90 bg-white/15 hover:bg-white/25 transition shrink-0 cursor-pointer"
-          >
-            <svg id="mobile-refresh-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
-          </button>
-
-          <!-- Lock -->
-          <button
-            id="mobile-lock-btn"
-            title="Lock"
-            aria-label="Lock Tree"
-            class="p-2.5 rounded-xl text-white/90 bg-white/15 hover:bg-white/25 transition shrink-0 cursor-pointer"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
-          </button>
+            <button
+              id="lock-btn"
+              type="button"
+              class="w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-white/90 hover:text-white hover:bg-white/15 transition flex items-center gap-2.5 cursor-pointer"
+            >
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              <span>Lock Tree</span>
+            </button>
+          </div>
         </div>
       </div>
     </header>
 
     <!-- Main Hourglass Stage -->
-    <main class="flex-1 w-full flex flex-col items-center overflow-hidden">
-      <!-- Breadcrumb / Status pill -->
-      <div id="focus-pill" class="hidden my-5 flex-wrap items-center justify-center gap-2 text-xs text-slate-500 px-4">
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200/80 shadow-xs">
-          <span class="w-2 h-2 rounded-full bg-forest"></span>
-          Centered on <strong id="focus-label" class="text-slate-800 font-semibold">—</strong>
-        </span>
-        <span class="hidden sm:inline text-slate-400">&middot; Tap card for profile &middot; Tap bullseye to recenter</span>
-      </div>
-
+    <main class="flex-1 w-full flex flex-col items-center overflow-hidden pb-20">
       <!-- Loading State -->
       <div id="loading-state" class="w-full max-w-md py-20 flex flex-col items-center justify-center text-center px-4">
         <div class="w-10 h-10 border-4 border-sage border-t-forest rounded-full animate-spin mb-4"></div>
@@ -353,10 +279,66 @@
       </div>
     </main>
 
-    <!-- Footer -->
-    <footer class="py-6 text-center text-xs text-slate-400 border-t border-slate-200/60 bg-white">
-      Evans &amp; Findlay Family Tree &middot; Live from Google Sheets
-    </footer>
+    <!-- Fixed Bottom Bar: Centred on [Name] + Search Button -->
+    <div id="bottom-bar" class="hidden fixed inset-x-0 bottom-0 z-30 bg-forest-soft/95 backdrop-blur-md text-white border-t border-forest-soft-border shadow-[0_-4px_20px_rgba(31,78,61,0.12)]">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+        <!-- Tap name to smoothly re-center on current subject -->
+        <button
+          id="recenter-name-btn"
+          type="button"
+          title="Tap to re-center on current subject"
+          class="flex items-center gap-2 min-w-0 text-left px-2.5 py-1.5 -ml-2.5 rounded-xl hover:bg-white/15 transition cursor-pointer"
+        >
+          <span class="w-2 h-2 rounded-full bg-emerald-200 shrink-0"></span>
+          <span class="text-xs sm:text-sm text-white/80 shrink-0">Centred on:</span>
+          <strong id="focus-label" class="text-xs sm:text-sm font-semibold text-white truncate">—</strong>
+        </button>
+
+        <!-- Search Button -->
+        <button
+          id="open-search-btn"
+          type="button"
+          aria-label="Search people"
+          class="px-3.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs sm:text-sm font-medium flex items-center gap-1.5 transition shrink-0 cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <span>Search</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Search Popup Modal (opens right above bottom bar) -->
+    <div id="search-backdrop" class="hidden fixed inset-0 z-40 bg-slate-900/30 backdrop-blur-[1px] animate-fade-in"></div>
+    <div
+      id="search-popup"
+      class="hidden fixed inset-x-3 sm:inset-x-auto sm:right-6 bottom-16 z-50 sm:w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden"
+    >
+      <div class="p-3 border-b border-slate-100 flex items-center gap-2">
+        <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input
+          id="search-input"
+          type="text"
+          placeholder="Jump to person..."
+          autocomplete="off"
+          class="flex-1 text-sm text-slate-900 placeholder-slate-400 focus:outline-none bg-transparent"
+        />
+        <button
+          id="close-search-btn"
+          type="button"
+          aria-label="Close search"
+          class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div id="search-results" class="max-h-72 overflow-y-auto py-1.5"></div>
+    </div>
   </div>
 
   <!-- =========================================================
@@ -413,18 +395,16 @@
       const loadingEl = document.getElementById("loading-state");
       const errorEl = document.getElementById("error-state");
       const stageScroll = document.getElementById("stage-scroll");
-      const focusPill = document.getElementById("focus-pill");
+      const bottomBar = document.getElementById("bottom-bar");
       const refreshIcon = document.getElementById("refresh-icon");
-      const mobileRefreshIcon = document.getElementById("mobile-refresh-icon");
       const headerCount = document.getElementById("header-count");
 
       loadingEl.classList.remove("hidden");
       errorEl.classList.add("hidden");
       stageScroll.classList.add("hidden");
-      focusPill.classList.add("hidden");
+      bottomBar.classList.add("hidden");
       if (isManualRefresh) {
         refreshIcon?.classList.add("animate-spin");
-        mobileRefreshIcon?.classList.add("animate-spin");
       }
 
       try {
@@ -473,8 +453,7 @@
 
         loadingEl.classList.add("hidden");
         stageScroll.classList.remove("hidden");
-        focusPill.classList.remove("hidden");
-        focusPill.classList.add("flex");
+        bottomBar.classList.remove("hidden");
         renderHourglass(currentSubjectId);
       } catch (err) {
         console.error("Failed to load family tree CSV:", err);
@@ -484,7 +463,6 @@
           `Error: ${err.message}. If testing locally via file://, CORS may block the request — it will load automatically once deployed to Vercel.`;
       } finally {
         refreshIcon?.classList.remove("animate-spin");
-        mobileRefreshIcon?.classList.remove("animate-spin");
       }
     }
 
@@ -594,7 +572,6 @@
       return !["div", "divorced", "sep", "separated"].includes(s);
     }
 
-    // Detects full siblings, half-siblings (sharing exactly 1 biological parent), and step-siblings
     function getSiblingEntries(person) {
       if (!person) return [];
       const result = [];
@@ -617,7 +594,6 @@
         });
       }
 
-      // Only pull step-siblings from CURRENT/ACTIVE partners (ignore divorced/separated exes)
       getParents(person).forEach(parent => {
         getPartnerEntries(parent)
           .filter(entry => isActivePartnerStatus(entry.status))
@@ -639,7 +615,6 @@
       return PEOPLE.filter(p => p.mother_id === person.id || p.father_id === person.id);
     }
 
-    // Returns biological children and step-children (only via active partners/spouses)
     function getChildEntries(person) {
       if (!person) return [];
       const result = [];
@@ -666,20 +641,20 @@
       return result;
     }
 
-function getGenerationLabel(level, isAncestor, count) {
-   if (isAncestor) {
-     if (level === 1) return count > 1 ? "Parents" : "Parent";
-     if (level === 2) return count > 1 ? "Grandparents" : "Grandparent";
-     const greats = "Great-".repeat(level - 2);
-     return count > 1 ? `${greats}Grandparents` : `${greats}Grandparent`;
-   } else {
-     if (level === 1) return count > 1 ? "Children" : "Child";
-     if (level === 2) return count > 1 ? "Grandchildren" : "Grandchild";
-     const greats = "Great-".repeat(level - 2);
-     return count > 1 ? `${greats}Grandchildren` : `${greats}Grandchild`;
-   }
- }
-    
+    function getGenerationLabel(level, isAncestor, count) {
+      if (isAncestor) {
+        if (level === 1) return count > 1 ? "Parents" : "Parent";
+        if (level === 2) return count > 1 ? "Grandparents" : "Grandparent";
+        const greats = "Great-".repeat(level - 2);
+        return count > 1 ? `${greats}Grandparents` : `${greats}Grandparent`;
+      } else {
+        if (level === 1) return count > 1 ? "Children" : "Child";
+        if (level === 2) return count > 1 ? "Grandchildren" : "Grandchild";
+        const greats = "Great-".repeat(level - 2);
+        return count > 1 ? `${greats}Grandchildren` : `${greats}Grandchild`;
+      }
+    }
+
     // =========================================================
     // FORMATTING HELPERS
     // =========================================================
@@ -736,7 +711,7 @@ function getGenerationLabel(level, isAncestor, count) {
     }
 
     // =========================================================
-    // RENDER NODE CARD (Uniform height + 2-line names + bullseye shortcut)
+    // RENDER NODE CARD
     // =========================================================
     function createNodeCard(person, role = "default", extraBadge = null) {
       const isSubject = role === "subject";
@@ -802,7 +777,6 @@ function getGenerationLabel(level, isAncestor, count) {
 
       wrapper.appendChild(btn);
 
-      // Optional "+X kids" badge (e.g., on aunts & uncles at Width Level 1)
       if (extraBadge && extraBadge.count > 0) {
         const kidsBtn = document.createElement("button");
         kidsBtn.type = "button";
@@ -841,7 +815,6 @@ function getGenerationLabel(level, isAncestor, count) {
       return wrapper;
     }
 
-    // Helper to wrap any generation row in an alternating white / ultra-light grey band
     function createGenerationBand(headerText, rowIndex) {
       const band = document.createElement("section");
       const isGrey = rowIndex % 2 === 1;
@@ -870,8 +843,9 @@ function getGenerationLabel(level, isAncestor, count) {
       const targetScrollLeft = Math.max(0, subjCenterInStage - (stageScroll.clientWidth / 2));
 
       const headerHeight = 64;
+      const bottomBarHeight = 56;
       const subjCenterInPage = subjRect.top + window.scrollY + (subjRect.height / 2);
-      const visibleHeight = window.innerHeight - headerHeight;
+      const visibleHeight = window.innerHeight - headerHeight - bottomBarHeight;
       const targetScrollTop = Math.max(0, subjCenterInPage - headerHeight - (visibleHeight / 2));
 
       stageScroll.scrollTo({ left: targetScrollLeft, behavior: smooth ? "smooth" : "auto" });
@@ -880,8 +854,6 @@ function getGenerationLabel(level, isAncestor, count) {
 
     // =========================================================
     // DYNAMIC MULTI-BRANCH SVG CONNECTOR LINES
-    // Uses even spacing X = 16px:
-    // Header -> 16px -> Yellow Line -> 16px -> Grey/Purple Line -> 16px -> Cards
     // =========================================================
     function drawConnectorLines() {
       const container = document.getElementById("hourglass-container");
@@ -956,27 +928,24 @@ function getGenerationLabel(level, isAncestor, count) {
             lineType = "half";
           }
 
-          // Measure from the band's header so the yellow line sits exactly X (16px) below the header
-          // and the grey/purple line sits exactly X (16px) below the yellow line, leaving X (16px) above the cards
           const band = cardEl.closest(".gen-band");
-       const headerEl = band ? band.querySelector(".gen-header") : null;
-       let turnY;
-       if (headerEl) {
-         const hBottom = headerEl.getBoundingClientRect().bottom - cRect.top;
-         if (lineType === "step") {
-           turnY = hBottom + 16;
-         } else if (childRole === "nibling") {
-           // Give niblings their own horizontal lane so they don't visually tangle with Subject's kids
-           turnY = hBottom + 24;
-         } else {
-           turnY = hBottom + 32;
-         }
-       } else {
-         turnY = childTop.y - (lineType === "step" ? 32 : 16);
-       }
+          const headerEl = band ? band.querySelector(".gen-header") : null;
+          let turnY;
+          if (headerEl) {
+            const hBottom = headerEl.getBoundingClientRect().bottom - cRect.top;
+            if (lineType === "step") {
+              turnY = hBottom + 16;
+            } else if (childRole === "nibling") {
+              turnY = hBottom + 24;
+            } else {
+              turnY = hBottom + 32;
+            }
+          } else {
+            turnY = childTop.y - (lineType === "step" ? 32 : 16);
+          }
 
-       const d = `M ${parentBottom.x} ${parentBottom.y} V ${turnY} H ${childTop.x} V ${childTop.y}`;
-       addPath(d, lineType);
+          const d = `M ${parentBottom.x} ${parentBottom.y} V ${turnY} H ${childTop.x} V ${childTop.y}`;
+          addPath(d, lineType);
         });
       });
     }
@@ -1001,7 +970,7 @@ function getGenerationLabel(level, isAncestor, count) {
 
       let bandIndex = 0;
 
-      // 0+. DYNAMIC ANCESTOR GENERATIONS (Everything above Parents row)
+      // 0+. DYNAMIC ANCESTOR GENERATIONS
       if (parents.length > 0) {
         const ancestorRows = [];
         let currentAncestors = parents;
@@ -1044,7 +1013,7 @@ function getGenerationLabel(level, isAncestor, count) {
         }
       }
 
-      // 2. PARENTS ROW (Level 1 adds Aunts & Uncles with +X kids badges)
+      // 2. PARENTS ROW
       if (parents.length > 0) {
         const pLabel = treeWidthLevel >= 1
           ? (parents.length > 1 ? "Parents, Aunts & Uncles" : "Parent, Aunts & Uncles")
@@ -1096,7 +1065,6 @@ function getGenerationLabel(level, isAncestor, count) {
           p1Steps.forEach(e => renderedInParentRow.add(e.person.id));
           p2Steps.forEach(e => renderedInParentRow.add(e.person.id));
 
-          // Level 1: Left parent's siblings (Aunts & Uncles)
           if (treeWidthLevel >= 1) {
             const auLeft = buildAuntUncleCards(p1, renderedInParentRow);
             if (auLeft.childNodes.length > 0) {
@@ -1135,7 +1103,6 @@ function getGenerationLabel(level, isAncestor, count) {
             pRight.appendChild(spWrap);
           });
 
-          // Level 1: Right parent's siblings (Aunts & Uncles)
           if (treeWidthLevel >= 1) {
             const auRight = buildAuntUncleCards(p2, renderedInParentRow);
             if (auRight.childNodes.length > 0) {
@@ -1278,7 +1245,6 @@ function getGenerationLabel(level, isAncestor, count) {
         return outerWrap;
       }
 
-      // Add matching spacer above the Subject box whenever any step- or half-sibling pill is present
       if (hasAnyViaPill) {
         const subjectPillSpacer = document.createElement("div");
         subjectPillSpacer.className = "h-6 mb-1.5";
@@ -1286,7 +1252,6 @@ function getGenerationLabel(level, isAncestor, count) {
       }
 
       const hasMultiplePartners = partners.length > 1;
-      // Selected Subject relationship box uses a natural, earthy leaf green
       const subjectCol = document.createElement("div");
       subjectCol.className = hasMultiplePartners
         ? "shrink-0 flex flex-col items-center p-3.5 rounded-3xl bg-leaf border border-leaf-border shadow-sm"
@@ -1320,6 +1285,7 @@ function getGenerationLabel(level, isAncestor, count) {
         });
       }
 
+      leftSiblings.forEach(e => mLeft.appendChild(buildSiblingColumn(e)));
       mCenter.appendChild(subjectCol);
       rightSiblings.forEach(e => mRight.appendChild(buildSiblingColumn(e)));
 
@@ -1329,7 +1295,7 @@ function getGenerationLabel(level, isAncestor, count) {
       mBand.appendChild(mGrid);
       container.appendChild(mBand);
 
-      // 4+. DYNAMIC DESCENDANT GENERATIONS (Level 1 adds Nieces & Nephews alongside Children)
+      // 4+. DYNAMIC DESCENDANT GENERATIONS
       const firstGenEntries = childEntries.slice();
       const firstGenSeen = new Set(firstGenEntries.map(e => e.person.id));
       let hasNiblings = false;
@@ -1417,7 +1383,6 @@ function getGenerationLabel(level, isAncestor, count) {
             outerWrap.appendChild(unit);
             genRow.appendChild(outerWrap);
 
-            // Only expand direct descendants below Children (keep Nieces/Nephews compact)
             if (entry.type !== "nibling") {
               getChildEntries(person)
                 .sort((a, b) => compareByAge(a.person, b.person))
@@ -1437,14 +1402,13 @@ function getGenerationLabel(level, isAncestor, count) {
         }
       }
 
-      // Draw SVG lines, then center viewport horizontally & vertically on Subject
       requestAnimationFrame(() => {
         drawConnectorLines();
         centerStageScroll();
       });
     }
 
-    // Re-draw lines & re-center only when window WIDTH changes (prevents mobile URL-bar scroll snap)
+    // Re-draw lines & re-center only when window WIDTH changes
     let lastWindowWidth = window.innerWidth;
     window.addEventListener("resize", () => {
       if (PEOPLE.length === 0) return;
@@ -1577,7 +1541,7 @@ function getGenerationLabel(level, isAncestor, count) {
 
       const isAlreadySubject = person.id === currentSubjectId;
       footer.innerHTML = isAlreadySubject
-        ? `<div class="w-full py-3 px-4 rounded-xl bg-sage text-forest font-semibold text-sm text-center">Currently centered on ${person.first_name}</div>`
+        ? `<div class="w-full py-3 px-4 rounded-xl bg-sage text-forest font-semibold text-sm text-center">Currently centred on ${person.first_name}</div>`
         : `<button
             type="button"
             onclick="centerOnPerson('${person.id}')"
@@ -1614,12 +1578,21 @@ function getGenerationLabel(level, isAncestor, count) {
     document.getElementById("drawer-backdrop").addEventListener("click", closeProfileDrawer);
 
     // =========================================================
-    // SEARCH / JUMP TO PERSON
+    // BOTTOM BAR: RE-CENTER & SEARCH POPUP
     // =========================================================
+    document.getElementById("recenter-name-btn").addEventListener("click", () => {
+      if (PEOPLE.length === 0) return;
+      centerStageScroll(true);
+    });
+
+    const openSearchBtn = document.getElementById("open-search-btn");
+    const closeSearchBtn = document.getElementById("close-search-btn");
+    const searchBackdrop = document.getElementById("search-backdrop");
+    const searchPopup = document.getElementById("search-popup");
     const searchInput = document.getElementById("search-input");
     const searchResults = document.getElementById("search-results");
 
-    function renderSearchDropdown(query) {
+    function renderSearchList(query) {
       const q = query.trim().toLowerCase();
       const matches = q
         ? PEOPLE.filter(p =>
@@ -1651,34 +1624,57 @@ function getGenerationLabel(level, isAncestor, count) {
         searchResults.querySelectorAll("button").forEach(btn => {
           btn.addEventListener("click", () => {
             const id = btn.getAttribute("data-id");
-            searchInput.value = "";
-            searchResults.classList.add("hidden");
+            closeSearchPopup();
             renderHourglass(id);
           });
         });
       }
-      searchResults.classList.remove("hidden");
     }
 
-    searchInput.addEventListener("focus", () => renderSearchDropdown(searchInput.value));
-    searchInput.addEventListener("input", () => renderSearchDropdown(searchInput.value));
-    document.addEventListener("click", e => {
-      if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
-        searchResults.classList.add("hidden");
-      }
-    });
+    function openSearchPopup() {
+      headerMenu.classList.add("hidden");
+      menuBtn.setAttribute("aria-expanded", "false");
+      searchInput.value = "";
+      renderSearchList("");
+      searchBackdrop.classList.remove("hidden");
+      searchPopup.classList.remove("hidden");
+      setTimeout(() => searchInput.focus(), 50);
+    }
+
+    function closeSearchPopup() {
+      searchBackdrop.classList.add("hidden");
+      searchPopup.classList.add("hidden");
+    }
+
+    openSearchBtn.addEventListener("click", openSearchPopup);
+    closeSearchBtn.addEventListener("click", closeSearchPopup);
+    searchBackdrop.addEventListener("click", closeSearchPopup);
+    searchInput.addEventListener("input", () => renderSearchList(searchInput.value));
 
     // =========================================================
-    // WIDTH LEVEL DROPDOWNS (DESKTOP + MOBILE SYNCED)
+    // HEADER DROPDOWN MENU (Tree Width, Sync, Lock)
     // =========================================================
+    const menuBtn = document.getElementById("menu-btn");
+    const headerMenu = document.getElementById("header-menu");
     const widthSelect = document.getElementById("width-select");
-    const mobileWidthSelect = document.getElementById("mobile-width-select");
+
+    menuBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      const isHidden = headerMenu.classList.toggle("hidden");
+      menuBtn.setAttribute("aria-expanded", String(!isHidden));
+    });
+
+    document.addEventListener("click", e => {
+      if (!headerMenu.contains(e.target) && !menuBtn.contains(e.target)) {
+        headerMenu.classList.add("hidden");
+        menuBtn.setAttribute("aria-expanded", "false");
+      }
+    });
 
     function setWidthLevel(val) {
       treeWidthLevel = Number(val) || 0;
       localStorage.setItem("familyTreeWidthLevel", String(treeWidthLevel));
       if (widthSelect) widthSelect.value = String(treeWidthLevel);
-      if (mobileWidthSelect) mobileWidthSelect.value = String(treeWidthLevel);
       if (PEOPLE.length > 0) {
         renderHourglass(currentSubjectId);
       }
@@ -1686,50 +1682,20 @@ function getGenerationLabel(level, isAncestor, count) {
 
     if (widthSelect) {
       widthSelect.value = String(treeWidthLevel);
-      widthSelect.addEventListener("change", e => setWidthLevel(e.target.value));
-    }
-    if (mobileWidthSelect) {
-      mobileWidthSelect.value = String(treeWidthLevel);
-      mobileWidthSelect.addEventListener("change", e => {
+      widthSelect.addEventListener("change", e => {
         setWidthLevel(e.target.value);
-        document.getElementById("mobile-menu").classList.add("hidden");
+        headerMenu.classList.add("hidden");
+        menuBtn.setAttribute("aria-expanded", "false");
       });
     }
 
-    // Desktop button listeners
-    document.getElementById("reset-btn").addEventListener("click", () => {
-      if (PEOPLE.length === 0) return;
-      renderHourglass(currentSubjectId);
-      requestAnimationFrame(() => centerStageScroll(true));
-    });
-
-    document.getElementById("refresh-btn").addEventListener("click", () => loadFamilyData(true));
-    document.getElementById("retry-btn").addEventListener("click", () => loadFamilyData(true));
-
-    // Mobile menu & button listeners
-    const mobileMenuBtn = document.getElementById("mobile-menu-btn");
-    const mobileMenu = document.getElementById("mobile-menu");
-
-    mobileMenuBtn.addEventListener("click", () => {
-      mobileMenu.classList.toggle("hidden");
-    });
-
-    document.getElementById("mobile-reset-btn").addEventListener("click", () => {
-      if (PEOPLE.length === 0) return;
-      mobileMenu.classList.add("hidden");
-      renderHourglass(currentSubjectId);
-      requestAnimationFrame(() => centerStageScroll(true));
-    });
-
-    document.getElementById("mobile-refresh-btn").addEventListener("click", () => {
-      mobileMenu.classList.add("hidden");
+    document.getElementById("refresh-btn").addEventListener("click", () => {
+      headerMenu.classList.add("hidden");
+      menuBtn.setAttribute("aria-expanded", "false");
       loadFamilyData(true);
     });
 
-    document.getElementById("mobile-lock-btn").addEventListener("click", () => {
-      mobileMenu.classList.add("hidden");
-      lockApp();
-    });
+    document.getElementById("retry-btn").addEventListener("click", () => loadFamilyData(true));
 
     // =========================================================
     // PASSWORD GATE ("log in once" via localStorage)
@@ -1752,6 +1718,8 @@ function getGenerationLabel(level, isAncestor, count) {
     }
 
     function lockApp() {
+      headerMenu.classList.add("hidden");
+      menuBtn.setAttribute("aria-expanded", "false");
       localStorage.removeItem("familyTreeUnlocked");
       passwordInput.value = "";
       loginError.classList.add("hidden");
