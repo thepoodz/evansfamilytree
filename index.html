@@ -713,6 +713,69 @@ function getGreatGrandparents(person) {
       stageScroll.scrollTo({ left: targetScrollLeft, behavior: smooth ? "smooth" : "auto" });
       window.scrollTo({ top: targetScrollTop, behavior: smooth ? "smooth" : "auto" });
     }
+
+    // Draws crisp SVG orthogonal tree lines connecting real parent -> child pairs
+    function drawConnectorLines() {
+      const container = document.getElementById("hourglass-container");
+      if (!container) return;
+
+      // Remove old SVG layer if re-drawing
+      const oldSvg = document.getElementById("tree-lines-svg");
+      if (oldSvg) oldSvg.remove();
+
+      const svgNS = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(svgNS, "svg");
+      svg.id = "tree-lines-svg";
+      container.prepend(svg);
+
+      const cRect = container.getBoundingClientRect();
+
+      // Helper to get a card's bottom-center and top-center relative to container
+      const getAnchor = (personId, edge = "bottom") => {
+        const el = container.querySelector(`[data-person-id="${personId}"]`);
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return {
+          x: r.left - cRect.left + r.width / 2,
+          y: edge === "bottom" ? r.bottom - cRect.top : r.top - cRect.top
+        };
+      };
+
+      const addPath = (d) => {
+        const path = document.createElementNS(svgNS, "path");
+        path.setAttribute("d", d);
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", "#cbd5e1"); // slate-300
+        path.setAttribute("stroke-width", "2");
+        path.setAttribute("stroke-linecap", "round");
+        path.setAttribute("stroke-linejoin", "round");
+        svg.appendChild(path);
+      };
+
+      // Draw crisp elbow line between any parent and child visible on screen
+      const visibleCards = container.querySelectorAll("[data-person-id]");
+      visibleCards.forEach(cardEl => {
+        const childId = cardEl.getAttribute("data-person-id");
+        const child = getPerson(childId);
+        if (!child) return;
+
+        const childTop = getAnchor(childId, "top");
+        if (!childTop) return;
+
+        // Find which of this child's listed parents are currently rendered above them
+        const parentIds = [child.father_id, child.mother_id].filter(Boolean);
+        parentIds.forEach(pid => {
+          const parentBottom = getAnchor(pid, "bottom");
+          if (!parentBottom) return;
+          // Only draw if parent is genuinely above the child
+          if (parentBottom.y >= childTop.y - 4) return;
+
+          const midY = parentBottom.y + (childTop.y - parentBottom.y) / 2;
+          const d = `M ${parentBottom.x} ${parentBottom.y} V ${midY} H ${childTop.x} V ${childTop.y}`;
+          addPath(d);
+        });
+      });
+    }
     
     // =========================================================
     // RENDER HOURGLASS (Synchronized Axis Grid)
